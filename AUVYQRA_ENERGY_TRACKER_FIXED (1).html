@@ -196,6 +196,64 @@
     .auvy-top-services .auvy-top-controls > div{display:flex;align-items:center;gap:10px;}
     @media(max-width:700px){.auvy-top-services{padding:10px 10px}.auvy-top-services .nav-tab{flex:1 1 calc(50% - 8px);min-width:0;font-size:12px;padding:10px 7px!important}.auvy-top-services .auvy-top-controls{padding-top:10px}.auvy-top-services .auvy-top-controls > div{width:100%;justify-content:space-between}}
 
+  
+    /* AUVYQRA FUTURISTIC PORTAL SYSTEM — visual-only layer; preserves existing app logic */
+    :root { color-scheme: dark; }
+    body { background:#050914 !important; color:#e7f2ff; }
+    #appShell { background:radial-gradient(ellipse at 12% 0%,#10263a 0,transparent 42%),#050914 !important; color:#e7f2ff; }
+    #appShell header, .auvy-top-services { background:rgba(5,12,25,.94) !important; border-color:#1c3850 !important; backdrop-filter:blur(18px); }
+    .auvy-top-services { border-bottom:1px solid #1b6070 !important; box-shadow:0 12px 40px #0008; }
+    .auvy-top-services .nav-tab { color:#b9d8e8 !important; background:#0b1a2a !important; border:1px solid #1c3a50 !important; border-radius:12px !important; }
+    .auvy-top-services .nav-tab:hover,.auvy-top-services .nav-tab.bg-teal-400\\/15 { background:linear-gradient(120deg,#063b48,#123a68) !important; color:#fff !important; border-color:#22d3ee !important; }
+    #appShell main { max-width:1700px !important; }
+    #appShell main > .grid { display:block !important; }
+    #appShell main > .grid > div { min-width:0; }
+    #appShell main section:not(.auvy-hero) { color:#e5f2ff; }
+    #appShell main section:not(.auvy-hero) .bg-white,
+    #appShell main section:not(.auvy-hero) .bg-slate-50,
+    #appShell main section:not(.auvy-hero) .bg-emerald-50,
+    #appShell main section:not(.auvy-hero) .bg-teal-50 { background:#0c1929 !important; border-color:#203b52 !important; color:#e5f2ff !important; }
+    #appShell main section:not(.auvy-hero) .text-slate-900,
+    #appShell main section:not(.auvy-hero) .text-slate-800,
+    #appShell main section:not(.auvy-hero) .text-emerald-950 { color:#e7f4ff !important; }
+    #appShell main section:not(.auvy-hero) .text-slate-700,
+    #appShell main section:not(.auvy-hero) .text-slate-600,
+    #appShell main section:not(.auvy-hero) .text-slate-500 { color:#9bb3c8 !important; }
+    #appShell main section:not(.auvy-hero) input,
+    #appShell main section:not(.auvy-hero) select,
+    #appShell main section:not(.auvy-hero) textarea { background:#071321 !important; color:#e7f4ff !important; border-color:#31506a !important; }
+    #appShell main section:not(.auvy-hero) button { box-shadow:0 5px 18px #0003; }
+    #appShell main section:not(.auvy-hero) .rounded-2xl,
+    #appShell main section:not(.auvy-hero) .rounded-xl { border-radius:18px !important; }
+    /* USER PORTAL — aqua energy intelligence */
+    body:has(#view-exchange:not(.hidden)) #view-exchange .bg-white { border-color:#15536a !important; box-shadow:0 14px 38px #00d9ff0b; }
+    body:has(#view-exchange:not(.hidden)) #view-exchange .bg-gradient-to-r { background:linear-gradient(115deg,#063c49,#102d55) !important; }
+    body:has(#view-exchange:not(.hidden)) #view-exchange .text-teal-700,
+    body:has(#view-exchange:not(.hidden)) #view-exchange .text-emerald-700 { color:#55e6d2 !important; }
+    body:has(#view-exchange:not(.hidden)) #view-exchange button.bg-teal-700,
+    body:has(#view-exchange:not(.hidden)) #view-exchange button.bg-emerald-700 { background:linear-gradient(120deg,#087f8c,#0e7490) !important; }
+    /* INDUSTRY PORTAL — electric blue operations */
+    body:has(#view-industry-portal:not(.hidden)) #view-industry-portal > div { background:linear-gradient(145deg,#0b1c34,#0b263a) !important; border:1px solid #1e5a82 !important; box-shadow:0 18px 55px #0077ff18; }
+    body:has(#view-industry-portal:not(.hidden)) #view-industry-portal h2 { color:#8bd7ff !important; letter-spacing:-.035em; }
+    body:has(#view-industry-portal:not(.hidden)) #view-industry-portal button { background:linear-gradient(120deg,#075985,#2563eb) !important; color:#fff !important; border:1px solid #3b82f6 !important; }
+    body:has(#view-industry-portal:not(.hidden)) #view-industry-portal .border-emerald-200 { border-color:#1d6681 !important; }
+    /* ADMIN PORTAL — violet command centre */
+    body:has(#view-admin:not(.hidden)) #view-admin > div { background:linear-gradient(145deg,#17152f,#101d35) !important; border-color:#494078 !important; box-shadow:0 16px 45px #8b5cf618; }
+    body:has(#view-admin:not(.hidden)) #view-admin h2,
+    body:has(#view-admin:not(.hidden)) #view-admin h3 { color:#e4dcff !important; }
+    body:has(#view-admin:not(.hidden)) #view-admin button { background:linear-gradient(120deg,#5b21b6,#4338ca) !important; color:#fff !important; border-color:#7664db !important; }
+    body:has(#view-admin:not(.hidden)) #view-admin .bg-emerald-50,
+    body:has(#view-admin:not(.hidden)) #view-admin .bg-teal-50 { background:#211d3e !important; border-color:#51468a !important; }
+    /* Shared portal polish */
+    #appShell .shadow-sm { box-shadow:0 12px 32px #0004 !important; }
+    #appShell .border-slate-200, #appShell .border-emerald-200 { border-color:#244158 !important; }
+    #appShell button:focus-visible, #appShell input:focus-visible, #appShell select:focus-visible, #appShell textarea:focus-visible { outline:2px solid #67e8f9 !important; outline-offset:3px; }
+    @media(max-width:700px) {
+      #appShell main { padding-left:12px !important; padding-right:12px !important; }
+      .auvy-top-services nav { gap:7px; }
+      .auvy-top-services .nav-tab { flex-basis:calc(50% - 7px) !important; }
+    }
+
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
