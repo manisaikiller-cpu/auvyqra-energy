@@ -197,6 +197,84 @@
     @media(max-width:700px){.auvy-top-services{padding:10px 10px}.auvy-top-services .nav-tab{flex:1 1 calc(50% - 8px);min-width:0;font-size:12px;padding:10px 7px!important}.auvy-top-services .auvy-top-controls{padding-top:10px}.auvy-top-services .auvy-top-controls > div{width:100%;justify-content:space-between}}
 
   </style>
+<style>
+
+    /* AUVYQRA FUTURISTIC AI ENHANCEMENTS */
+    :root {
+      --ai-electric: #58a6ff;
+      --ai-violet: #9274ff;
+      --ai-glass-border: rgba(255,255,255,.58);
+    }
+    html { scroll-behavior: smooth; }
+    body { isolation: isolate; }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background:
+        radial-gradient(430px circle at var(--ai-pointer-x, 50%) var(--ai-pointer-y, 30%),
+          rgba(67,145,255,.105), transparent 72%),
+        radial-gradient(520px circle at 85% 12%, rgba(137,105,255,.055), transparent 70%);
+    }
+    .auvy-feature, .auvy-info-card,
+    #industryCardsGrid > div, #jobsCardsGrid > div {
+      position: relative;
+      overflow: hidden;
+      border-color: rgba(112,153,190,.25) !important;
+      backdrop-filter: blur(15px);
+      -webkit-backdrop-filter: blur(15px);
+      transform-style: preserve-3d;
+      will-change: transform;
+      transition:
+        transform .32s cubic-bezier(.2,.7,.2,1),
+        box-shadow .32s ease,
+        border-color .32s ease,
+        background-color .32s ease;
+    }
+    .auvy-feature::after, .auvy-info-card::after,
+    #industryCardsGrid > div::after, #jobsCardsGrid > div::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(260px circle at var(--ai-card-x, 50%) var(--ai-card-y, 50%),
+        rgba(87,164,255,.13), transparent 72%);
+      transition: opacity .3s ease;
+    }
+    .auvy-feature:hover::after, .auvy-info-card:hover::after,
+    #industryCardsGrid > div:hover::after, #jobsCardsGrid > div:hover::after {
+      opacity: 1;
+    }
+    .auvy-feature:hover, .auvy-info-card:hover,
+    #industryCardsGrid > div:hover, #jobsCardsGrid > div:hover {
+      border-color: rgba(84,157,255,.48) !important;
+      box-shadow: 0 18px 42px rgba(23,75,125,.13), 0 0 0 1px rgba(95,165,255,.08);
+    }
+    .ai-scroll-reveal {
+      opacity: 0;
+      transform: translateY(22px);
+      transition: opacity .72s ease, transform .72s cubic-bezier(.2,.7,.2,1);
+    }
+    .ai-scroll-reveal.ai-is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    @media (hover: none), (pointer: coarse) {
+      .ai-scroll-reveal { opacity: 1; transform: none; }
+      .auvy-feature, .auvy-info-card,
+      #industryCardsGrid > div, #jobsCardsGrid > div { will-change: auto; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      body::before { display: none; }
+      .ai-scroll-reveal { opacity: 1; transform: none; transition: none; }
+      .auvy-feature, .auvy-info-card,
+      #industryCardsGrid > div, #jobsCardsGrid > div { transition: none; }
+    }
+
+</style>
 </head>
 <body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
 
@@ -2912,5 +2990,74 @@
     });
   </script>
   <div id="google_translate_element" aria-hidden="true"></div>
+
+  <script>
+    // AUVYQRA FUTURISTIC AI INTERACTIONS
+    (() => {
+      const reduceMotion = window.matchMedia &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      // Pointer spotlight: subtle ambient light, never blocks clicks.
+      if (!reduceMotion && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+        let frame = 0;
+        let latestX = 0;
+        let latestY = 0;
+        document.addEventListener('pointermove', (event) => {
+          latestX = event.clientX;
+          latestY = event.clientY;
+          if (frame) return;
+          frame = requestAnimationFrame(() => {
+            document.documentElement.style.setProperty('--ai-pointer-x', latestX + 'px');
+            document.documentElement.style.setProperty('--ai-pointer-y', latestY + 'px');
+            frame = 0;
+          });
+        }, { passive: true });
+
+        // Restrained 3D tilt on decorative cards only.
+        const tiltSelector = '.auvy-feature, .auvy-info-card, #industryCardsGrid > div, #jobsCardsGrid > div';
+        const attachTilt = (card) => {
+          if (card.dataset.aiTiltReady) return;
+          card.dataset.aiTiltReady = 'true';
+          card.addEventListener('pointermove', (event) => {
+            const rect = card.getBoundingClientRect();
+            if (!rect.width || !rect.height) return;
+            const x = (event.clientX - rect.left) / rect.width;
+            const y = (event.clientY - rect.top) / rect.height;
+            card.style.setProperty('--ai-card-x', (x * 100) + '%');
+            card.style.setProperty('--ai-card-y', (y * 100) + '%');
+            card.style.transform =
+              'perspective(1000px) rotateX(' + ((.5 - y) * 4) + 'deg) rotateY(' +
+              ((x - .5) * 5) + 'deg) translateY(-2px)';
+          });
+          card.addEventListener('pointerleave', () => {
+            card.style.transform = '';
+          });
+        };
+        document.querySelectorAll(tiltSelector).forEach(attachTilt);
+      }
+
+      // Reveal major content as it enters the viewport.
+      const revealSelector = '.auvy-feature, .auvy-info-card, #industryCardsGrid > div, #jobsCardsGrid > div';
+      const revealItems = document.querySelectorAll(revealSelector);
+      if (!reduceMotion && 'IntersectionObserver' in window) {
+        const observer = new IntersectionObserver((entries) => {
+          entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+            entry.target.classList.add('ai-is-visible');
+            observer.unobserve(entry.target);
+          });
+        }, { threshold: 0.10, rootMargin: '0px 0px -35px 0px' });
+
+        revealItems.forEach((item, index) => {
+          item.classList.add('ai-scroll-reveal');
+          item.style.transitionDelay = (Math.min(index % 5, 4) * 65) + 'ms';
+          observer.observe(item);
+        });
+      } else {
+        revealItems.forEach((item) => item.classList.add('ai-is-visible'));
+      }
+    })();
+  </script>
+
 </body>
 </html>
