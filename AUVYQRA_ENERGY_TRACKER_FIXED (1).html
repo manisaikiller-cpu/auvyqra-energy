@@ -526,6 +526,11 @@
 
     <!-- ==================== VIEW 1: CLEAN ENERGY-TO-INDUSTRY EXCHANGE ==================== -->
     <section id="view-exchange" class="space-y-6">
+      <div class="portal-command-banner user-command-banner" role="region" aria-label="User portal overview">
+        <div class="portal-banner-icon" aria-hidden="true">⚡</div>
+        <div class="portal-banner-copy"><p>PERSONAL ENERGY INTELLIGENCE</p><h2>Energy Exchange</h2><span>Manage your clean-energy supply, connect with verified industry buyers and track your impact.</span></div>
+        <div class="portal-banner-chip"><i></i> USER WORKSPACE</div>
+      </div>
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
         <!-- LEFT: PRODUCER SURPLUS LISTING & DIRECT TRADE EXECUTION (5 cols) -->
@@ -909,6 +914,11 @@
 
     <!-- ==================== ADMIN NOTIFICATION CENTER ==================== -->
     <section id="view-industry-portal" class="hidden space-y-6">
+      <div class="portal-command-banner industry-command-banner" role="region" aria-label="Industry portal overview">
+        <div class="portal-banner-icon" aria-hidden="true">▦</div>
+        <div class="portal-banner-copy"><p>INDUSTRY OPERATIONS NETWORK</p><h2>Industry Control Desk</h2><span>Review appointment requests, coordinate collections and inspect administrator-verified energy listings.</span></div>
+        <div class="portal-banner-chip"><i></i> INDUSTRY WORKSPACE</div>
+      </div>
       <div class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-7 shadow-sm">
         <h2 id="industryPortalTitle" class="text-2xl font-extrabold text-slate-900">Industry appointment desk</h2>
         <p id="industryPortalWelcome" class="text-sm text-slate-600 mt-1">Review seller appointment requests addressed to your organisation and accept or decline them.</p>
@@ -919,6 +929,11 @@
     </section>
 
     <section id="view-admin" class="hidden space-y-6">
+      <div class="portal-command-banner admin-command-banner" role="region" aria-label="Administrator portal overview">
+        <div class="portal-banner-icon" aria-hidden="true">⌘</div>
+        <div class="portal-banner-copy"><p>PLATFORM GOVERNANCE</p><h2>Administrator Command</h2><span>Oversee industry access, review energy evidence and monitor platform activity.</span></div>
+        <div class="portal-banner-chip"><i></i> ADMIN WORKSPACE</div>
+      </div>
       <div class="rounded-2xl bg-gradient-to-r from-emerald-950 to-teal-800 p-5 sm:p-7 text-white shadow-sm">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div><p class="text-xs font-bold uppercase tracking-widest text-emerald-200">Administrator workspace</p><h2 class="text-2xl sm:text-3xl font-extrabold mt-1">🔔 Notification Center</h2><p class="text-sm text-emerald-100 mt-1">Review industry enrollment requests, seller appointment decisions and questions submitted on this browser.</p></div>
@@ -2749,7 +2764,36 @@
     }
     function downloadGreenCertificate(id){
       const r=readLocalRows(GREEN_CERTS_KEY).find(x=>x.id===id);if(!r)return;
-      const html=`<!doctype html><html><head><meta charset="utf-8"><title>${safeModuleText(r.id)}</title><style>body{font-family:Arial,sans-serif;background:#f0fdf4;padding:36px;color:#123}main{max-width:760px;margin:auto;background:white;border:8px double #0f766e;padding:42px;text-align:center}h1{color:#065f46;font-size:32px}table{width:100%;text-align:left;margin:28px 0;border-collapse:collapse}td{padding:12px;border-bottom:1px solid #ddd}.note{font-size:12px;color:#555;margin-top:28px}</style></head><body><main><p>AUVYQRA ENERGY</p><h1>Green Trade Record</h1><p>Record ID: <b>${safeModuleText(r.id)}</b></p><p>This document records the following completed trade details:</p><table>${[['Trade reference',r.tradeRef],['Seller',r.seller],['Buyer / industry',r.buyer],['Energy type',r.type],['Recorded quantity',Number(r.quantity).toLocaleString()+' kWh'],['Completion date',r.date],['Evidence reference',r.evidence||'Not provided']].map(x=>`<tr><td>${safeModuleText(x[0])}</td><td><b>${safeModuleText(x[1])}</b></td></tr>`).join('')}</table><p>Recorded on ${new Date(r.createdAt).toLocaleDateString()}</p><p class="note">This is a platform-generated trade record, not a government accreditation, renewable-energy certificate, meter certification or independently verified environmental-impact claim.</p><button onclick="window.print()">Print / Save as PDF</button></main></body></html>`;
+      const html=`<!doctype html><html><head><meta charset="utf-8"><title>${safeModuleText(r.id)}</title><style>body{font-family:Arial,sans-serif;background:#f0fdf4;padding:36px;color:#123}main{max-width:760px;margin:auto;background:white;border:8px double #0f766e;padding:42px;text-align:center}h1{color:#065f46;font-size:32px}table{width:100%;text-align:left;margin:28px 0;border-collapse:collapse}td{padding:12px;border-bottom:1px solid #ddd}.note{font-size:12px;color:#555;margin-top:28px}
+    /* Portal identity headers and distinct command surfaces */
+    .portal-command-banner{position:relative;display:flex;align-items:center;gap:18px;min-width:0;overflow:hidden;padding:22px 24px;border:1px solid;border-radius:22px;background:#091827;box-shadow:0 16px 42px #0005}
+    .portal-command-banner:after{content:"";position:absolute;width:240px;height:240px;right:-70px;top:-145px;border-radius:50%;border:1px solid currentColor;opacity:.16;box-shadow:0 0 0 22px #ffffff05,0 0 0 48px #ffffff04}
+    .portal-banner-icon{flex:none;width:54px;height:54px;display:grid;place-items:center;border-radius:16px;font-size:27px;font-weight:900;background:#12374a;color:#7cf4ed;box-shadow:inset 0 0 22px #ffffff0b}
+    .portal-banner-copy{min-width:0;position:relative;z-index:1}
+    .portal-banner-copy>p{margin:0 0 5px;font-size:10px;font-weight:900;letter-spacing:.17em;color:#71e8df}
+    .portal-banner-copy h2{margin:0;font-size:clamp(21px,2.5vw,30px);font-weight:900;letter-spacing:-.045em;color:#f0fbff}
+    .portal-banner-copy>span{display:block;margin-top:5px;max-width:720px;font-size:13px;line-height:1.5;color:#a8c4d7}
+    .portal-banner-chip{position:relative;z-index:1;display:inline-flex;align-items:center;gap:8px;flex:none;margin-left:auto;padding:8px 11px;border:1px solid #236072;border-radius:999px;background:#0a2635;color:#a9f8ed;font-size:9px;font-weight:900;letter-spacing:.1em;white-space:nowrap}
+    .portal-banner-chip i{width:7px;height:7px;border-radius:50%;background:#42e8c4;box-shadow:0 0 12px #42e8c4}
+    .user-command-banner{border-color:#15536a;background:linear-gradient(115deg,#062b3b,#0b1c35 75%);color:#50e5dc}
+    .industry-command-banner{border-color:#1e5a82;background:linear-gradient(115deg,#071d36,#0b2e4b 75%);color:#69c9ff}
+    .industry-command-banner .portal-banner-icon{background:#103657;color:#8bd7ff}
+    .industry-command-banner .portal-banner-copy>p{color:#80d6ff}
+    .industry-command-banner .portal-banner-chip{border-color:#28648c;background:#0c2a43;color:#a9e1ff}
+    .industry-command-banner .portal-banner-chip i{background:#58bfff;box-shadow:0 0 12px #58bfff}
+    .admin-command-banner{border-color:#494078;background:linear-gradient(115deg,#1b1639,#111d37 75%);color:#b7a6ff}
+    .admin-command-banner .portal-banner-icon{background:#30245a;color:#c8b7ff}
+    .admin-command-banner .portal-banner-copy>p{color:#c1aaff}
+    .admin-command-banner .portal-banner-chip{border-color:#5a4b91;background:#282044;color:#d8ccff}
+    .admin-command-banner .portal-banner-chip i{background:#b49aff;box-shadow:0 0 12px #b49aff}
+    #view-command-centre>div:first-child{background:linear-gradient(120deg,#1b1639,#111d37 75%) !important;border:1px solid #494078 !important;box-shadow:0 18px 48px #8b5cf61a !important}
+    #view-command-centre>div:first-child h2{color:#e4dcff !important}
+    #view-command-centre>div:not(:first-child){border-color:#494078 !important}
+    #view-command-centre .bg-white,#view-command-centre .bg-slate-50{background:#17172f !important;color:#e8e4ff !important;border-color:#494078 !important}
+    #view-command-centre .text-slate-900,#view-command-centre .text-slate-800{color:#e8e4ff !important}
+    #view-command-centre .text-slate-500,#view-command-centre .text-slate-600{color:#b0a9cc !important}
+    @media(max-width:640px){.portal-command-banner{align-items:flex-start;flex-wrap:wrap;padding:17px;gap:12px}.portal-banner-icon{width:44px;height:44px;border-radius:13px;font-size:23px}.portal-banner-copy{flex:1 1 calc(100% - 60px)}.portal-banner-chip{margin-left:56px}.portal-banner-copy>span{font-size:12px}}
+</style></head><body><main><p>AUVYQRA ENERGY</p><h1>Green Trade Record</h1><p>Record ID: <b>${safeModuleText(r.id)}</b></p><p>This document records the following completed trade details:</p><table>${[['Trade reference',r.tradeRef],['Seller',r.seller],['Buyer / industry',r.buyer],['Energy type',r.type],['Recorded quantity',Number(r.quantity).toLocaleString()+' kWh'],['Completion date',r.date],['Evidence reference',r.evidence||'Not provided']].map(x=>`<tr><td>${safeModuleText(x[0])}</td><td><b>${safeModuleText(x[1])}</b></td></tr>`).join('')}</table><p>Recorded on ${new Date(r.createdAt).toLocaleDateString()}</p><p class="note">This is a platform-generated trade record, not a government accreditation, renewable-energy certificate, meter certification or independently verified environmental-impact claim.</p><button onclick="window.print()">Print / Save as PDF</button></main></body></html>`;
       const blob=new Blob([html],{type:'text/html'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=r.id+'.html';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
     }
     function renderGreenCertificates(){
