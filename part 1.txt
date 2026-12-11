@@ -1,0 +1,319 @@
+        <tr class="hover:bg-slate-50 transition">
+          <td class="py-3 px-4 font-mono text-xs font-bold text-slate-500">${tx.txId}</td>
+          <td class="py-3 px-4 font-semibold text-slate-800">${tx.producer}</td>
+          <td class="py-3 px-4 font-semibold text-sdg9deep">${tx.industryName}</td>
+          <td class="py-3 px-4 font-mono font-bold text-slate-900">${tx.kwh} kWh</td>
+          <td class="py-3 px-4 font-mono text-slate-600">₹${tx.rate.toFixed(2)}</td>
+          <td class="py-3 px-4 font-mono font-bold text-emerald-700">₹${tx.payout.toFixed(2)}</td>
+          <td class="py-3 px-4 font-mono text-sky-700">${tx.co2Kg.toFixed(1)} kg</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderAll() {
+      renderSellerEnergyListings();
+      loadCustomIndustries();
+      updateQuotePreview();
+      renderIndustryCards();
+      renderJobsGrid();
+      renderApplicationsTracker();
+      renderLedgerAndHeroStats();
+      saveDemoState();
+    }
+
+    // ---------- 8. LOCAL DEMO PERSISTENCE ----------
+    // This is browser-local demo storage, not a backend or a real energy settlement system.
+    const AUVYQRA_STORAGE_KEY = 'auvyqra-demo-v2';
+
+    function saveDemoState() {
+      try {
+        localStorage.setItem(AUVYQRA_STORAGE_KEY, JSON.stringify({
+          producerSurplusKwh,
+          industries: INDUSTRIES,
+          transactions,
+          myApplications
+        }));
+      } catch (error) {
+        console.warn('Auvyqra Energy demo state could not be saved in this browser.', error);
+      }
+    }
+
+    function loadDemoState() {
+      try {
+        const raw = localStorage.getItem(AUVYQRA_STORAGE_KEY);
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        if (Number.isFinite(saved.producerSurplusKwh) && saved.producerSurplusKwh >= 0) {
+          producerSurplusKwh = saved.producerSurplusKwh;
+        }
+        if (Array.isArray(saved.industries) && saved.industries.length === INDUSTRIES.length) {
+          saved.industries.forEach((item, index) => Object.assign(INDUSTRIES[index], item));
+        }
+        if (Array.isArray(saved.transactions)) transactions = saved.transactions;
+        if (Array.isArray(saved.myApplications)) myApplications = saved.myApplications;
+      } catch (error) {
+        console.warn('Auvyqra Energy saved demo state was unavailable; using sample data.', error);
+      }
+    }
+
+    // ---------- INDUSTRY CONNECTION REQUESTS & PAYMENT REQUESTS ----------
+    function populateConnectionIndustries() {
+      const select = document.getElementById('connectIndustry');
+      if (select) select.innerHTML = INDUSTRIES.map(ind => `<option value="${ind.id}">${ind.name} — ${ind.location}</option>`).join('');
+      const cards = document.getElementById('connectIndustryCards');
+      if (cards) cards.innerHTML = INDUSTRIES.map(ind => `<div class="rounded-xl border border-slate-200 p-4"><div class="font-bold text-slate-900">${escapeAdminText(ind.name)}</div><p class="text-xs text-slate-500 mt-1">${escapeAdminText(ind.sector)} · ${escapeAdminText(ind.location)}</p><p class="text-xs text-emerald-700 font-semibold mt-2">Indicative buying bid: ₹${Number(ind.buyingTariff).toFixed(2)}/kWh</p><button type="button" onclick="prefillIndustryConnection('${ind.id}')" class="mt-3 text-xs font-bold text-emerald-800 underline">Request introduction</button></div>`).join('');
+    }
+    function prefillIndustryConnection(id) {
+      const select = document.getElementById('connectIndustry'); if (select) select.value = id;
+      document.getElementById('connectName').focus();
+      showToast('Industry selected. Complete the form to request an introduction.');
+    }
+    function submitIndustryConnection(event) {
+      event.preventDefault();
+      const ind = getIndustryById(document.getElementById('connectIndustry').value);
+      const d = { industryId: ind.id, industry: ind.name, name: document.getElementById('connectName').value.trim(), email: document.getElementById('connectEmail').value.trim(), phone: document.getElementById('connectPhone').value.trim(), purpose: document.getElementById('connectPurpose').value, message: document.getElementById('connectMessage').value.trim(), submittedAt: new Date().toISOString(), status: 'Introduction requested' };
+      const body = `New industry connection request\n\nIndustry: ${d.industry}\nRequester: ${d.name}\nEmail: ${d.email}\nPhone: ${d.phone || 'Not provided'}\nPurpose: ${d.purpose}\nMessage: ${d.message || 'None'}\n\nPlease review and coordinate an introduction.`;
+      try { const rows = JSON.parse(localStorage.getItem('auvyqraConnectionRequests') || '[]'); rows.unshift(d); localStorage.setItem('auvyqraConnectionRequests', JSON.stringify(rows)); } catch (e) {}
+      openAdminGmail('Industry Introduction Request — ' + d.industry, body);
+      const feedback = document.getElementById('connectFeedback'); feedback.textContent = 'Your request is saved on this device and an email to the Auvyqra admin is opening. Review it and press Send.'; feedback.classList.remove('hidden');
+      event.target.reset();
+    }
+    function generateAuvyraTradeReference() {
+      const key = 'auvyraTradeReferences';
+      let refs = [];
+      try { refs = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) {}
+      let ref;
+      do {
+        const stamp = new Date();
+        const date = stamp.getFullYear().toString() +
+          String(stamp.getMonth()+1).padStart(2,'0') +
+          String(stamp.getDate()).padStart(2,'0');
+        const suffix = Math.random().toString(36).slice(2,7).toUpperCase();
+        ref = `AUV-${date}-${suffix}`;
+      } while (refs.includes(ref));
+      refs.push(ref);
+      try { localStorage.setItem(key, JSON.stringify(refs)); } catch (e) {}
+      return ref;
+    }
+
+    function submitPaymentRequest(event) {
+      event.preventDefault();
+      const d = { name: document.getElementById('payName').value.trim(), email: document.getElementById('payEmail').value.trim(), reference: document.getElementById('payReference').value.trim() || generateAuvyraTradeReference(), amount: Number(document.getElementById('payAmount').value), role: document.getElementById('payRole').value, method: document.getElementById('payMethod').value, notes: document.getElementById('payNotes').value.trim(), submittedAt: new Date().toISOString(), status: 'Pending admin review' };
+      if (!Number.isFinite(d.amount) || d.amount <= 0) { showToast('Enter a valid amount.', true); return; }
+      try { const rows = JSON.parse(localStorage.getItem('auvyraPaymentRequests') || '[]'); rows.unshift(d); localStorage.setItem('auvyraPaymentRequests', JSON.stringify(rows)); } catch (e) {}
+      pushAdminAppMessage('PAYMENT REQUEST','Payment request received · '+d.reference,`${d.name} submitted a payment request for ₹${d.amount.toFixed(2)}. Role: ${d.role}. Method: ${d.method}. Notes: ${d.notes || 'None'}.`,{name:d.name,email:d.email,reference:d.reference,amount:d.amount});
+      const body = `New payment / invoice request\n\nName / Company: ${d.name}\nEmail: ${d.email}\nTrade reference: ${d.reference || 'Not provided'}\nAmount: INR ${d.amount.toFixed(2)}\nRequester role: ${d.role}\nPreferred method: ${d.method}\nNotes: ${d.notes || 'None'}\n\nPlease review and provide verified invoice/payment instructions. No payment has been collected by the website.`;
+      openAdminGmail('Auvyqra Payment Request — ₹' + d.amount.toFixed(2), body);
+      document.getElementById('paymentFeedback').textContent = `Payment request saved on this device. Your Trade Reference is ${d.reference}. Use this same reference for appointment booking, delivery verification and payment proof. Gmail is opening so you can review and send it to the admin. No money has been charged.`;
+      document.getElementById('paymentFeedback').classList.remove('hidden');
+      event.target.reset(); renderPaymentRequests();
+    }
+    function renderPaymentRequests() {
+      const box = document.getElementById('paymentRequestList'); if (!box) return;
+      let rows = []; try { rows = JSON.parse(localStorage.getItem('auvyraPaymentRequests') || '[]'); } catch (e) {}
+      box.innerHTML = rows.length ? rows.map(r => `<div class="rounded-lg border border-slate-200 p-3 flex flex-wrap justify-between gap-2"><div><p class="font-bold text-slate-800">₹${Number(r.amount).toFixed(2)} · ${escapeAdminText(r.role)}</p><p class="text-xs text-slate-500">${escapeAdminText(r.reference || 'No trade reference')} · ${escapeAdminText(r.method)}</p></div><span class="text-xs font-semibold text-amber-700">${escapeAdminText(r.status)}</span></div>`).join('') : '<p class="text-sm text-slate-500">No payment requests yet.</p>';
+    }
+
+    function submitCollectionBooking(event) {
+      event.preventDefault();
+      const assignedReference = document.getElementById('bookingTradeRef').value.trim() || ('AUV-' + new Date().getFullYear() + '-' + Math.random().toString(36).slice(2,8).toUpperCase());
+      document.getElementById('bookingTradeRef').value = assignedReference;
+      const row = { id:'booking-'+Date.now(), industry:document.getElementById('bookingIndustry').value.trim(), reference:assignedReference, sellerEmail:document.getElementById('bookingSellerEmail').value.trim(), buyerEmail:document.getElementById('bookingBuyerEmail').value.trim().toLowerCase(), industryRepName:'', industryRepPhone:'', industryRepEmail:'', industryRepDesignation:'', energyKwh:Number(document.getElementById('bookingEnergy').value), date:document.getElementById('bookingDate').value, time:document.getElementById('bookingTime').value, pickup:document.getElementById('bookingPickup').value.trim(), notes:document.getElementById('bookingNotes').value.trim(), status:'Awaiting industry decision', submittedAt:new Date().toISOString(), read:false };
+      if (!row.energyKwh || row.energyKwh <= 0) { showToast('Enter a valid energy quantity.', true); return; }
+      try { const rows=JSON.parse(localStorage.getItem('auvyraCollectionBookings')||'[]'); rows.unshift(row); localStorage.setItem('auvyraCollectionBookings',JSON.stringify(rows)); } catch(e) { showToast('Could not save appointment in this browser.',true); return; }
+      pushAdminAppMessage('NEW APPOINTMENT','Seller booked a collection appointment · '+row.reference,`Industry: ${row.industry} (${row.buyerEmail}). Seller: ${row.sellerEmail}. Quantity: ${row.energyKwh} kWh. Requested: ${row.date} at ${row.time}. Pickup: ${row.pickup}. Status: Awaiting industry decision.`,{name:'Seller',email:row.sellerEmail,reference:row.reference});
+      const subject='AUVYQRA ENERGY | Collection appointment request | '+row.reference;
+      const body=`Dear ${row.industry} Team,\n\nA seller has submitted a collection appointment request through the AUVYQRA ENERGY platform. Please review the details below and accept or decline the request through your Industry Portal. This request is not confirmed until your decision and subsequent admin scheduling.\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\nAPPOINTMENT DETAILS\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\nTrade reference: ${row.reference}\nIndustry / buyer: ${row.industry}\nIndustry account email: ${row.buyerEmail}\nSeller email: ${row.sellerEmail}\nEnergy quantity: ${row.energyKwh} kWh\nPreferred collection date: ${row.date}\nPreferred collection time: ${row.time}\nPickup / collection address: ${row.pickup}\n\nAUTHORISED INDUSTRY REPRESENTATIVE\nThe industry must nominate an authorised employee in its Industry Portal after reviewing this request.\n\nBATTERY / SAFETY NOTES\n${row.notes||'No additional notes provided.'}\n\nACTION REQUIRED\n1. Sign in to the Industry Portal using your registered industry account.\n2. Review the requested date, time, quantity and pickup location.\n3. Enter your authorised pickup representative’s name, mobile, work email and designation in the Industry Portal.\n4. Select Accept or Decline. Acceptance requires all representative details and remains subject to admin scheduling and confirmation.\n\nPlease do not treat this email as a confirmed collection booking. The nominated representative must be authorised by your organisation and attend the agreed handover with company identification.\n\nRegards,\nAUVYQRA ENERGY Platform\nAdmin: ${AUVYQRA_ADMIN_EMAIL}`;
+      openEmailCompose(row.buyerEmail, AUVYQRA_ADMIN_EMAIL, subject, body);
+      const fb=document.getElementById('bookingFeedback'); fb.textContent='Appointment request saved. A detailed email draft addressed to the industry, with the admin copied, has been opened. Review it and press Send in your email app. The industry must then accept or decline in its portal.'; fb.classList.remove('hidden'); event.target.reset(); renderDeliveryAdmin();
+    }
+
+    function renderIndustryPortalBookings() {
+      renderIndustryVerifiedEnergy();
+      const box=document.getElementById('industryPortalBookings'); if(!box)return;
+      const email=(localStorage.getItem('auvyra-industry-email')||INDUSTRY_EMAIL).toLowerCase();
+      const account=getIndustryAccounts().find(a=>a.email.toLowerCase()===email)||{name:INDUSTRY_NAME,email};
+      const title=document.getElementById('industryPortalTitle'); if(title)title.textContent=account.name+' · Industry appointment desk'; const welcome=document.getElementById('industryPortalWelcome');if(welcome)welcome.textContent='Welcome to '+account.name+'. Review seller appointment requests addressed to your organisation and accept or decline them.'; const field=document.getElementById('industryPortalEmail');if(field)field.value=email;
+      if(!email){box.innerHTML='<p class="text-sm text-slate-500">Industry account is not configured.</p>';return;}
+      let rows=[];try{rows=JSON.parse(localStorage.getItem('auvyraCollectionBookings')||'[]');}catch(e){}
+      const matches=rows.filter(r=>(r.buyerEmail||'').toLowerCase()===email);
+      if(!matches.length){box.innerHTML='<p class="text-sm text-slate-500">No appointment requests were found for this email in this browser.</p>';return;}
+      box.innerHTML=matches.map(r=>`<article class="rounded-xl border border-slate-200 p-4"><div class="flex flex-wrap justify-between gap-2"><b>${escapeAdminText(r.industry)} · ${escapeAdminText(r.reference)}</b><span class="text-xs font-bold text-amber-800">${escapeAdminText(r.status)}</span></div><p class="text-sm text-slate-600 mt-2">Seller: ${escapeAdminText(r.sellerEmail)} · ${escapeAdminText(r.energyKwh)} kWh</p><p class="text-sm text-slate-600">Requested: ${escapeAdminText(r.date)} at ${escapeAdminText(r.time)} · Pickup: ${escapeAdminText(r.pickup)}</p>${r.status==='Awaiting industry decision'?`<div class="mt-4 rounded-xl border border-blue-200 bg-blue-50 p-4"><p class="font-bold text-blue-950 text-sm mb-3">Industry pickup representative (required)</p><div class="grid sm:grid-cols-2 gap-3"><label class="text-xs font-semibold text-slate-700">Representative full name *<input id="repName-${r.id}" required maxlength=100 class="mt-1 w-full rounded-lg border px-3 py-2 text-sm" placeholder="Authorised employee name" value="${escapeAdminText(r.industryRepName||'')}"></label><label class="text-xs font-semibold text-slate-700">Representative mobile number *<input id="repPhone-${r.id}" required type="tel" maxlength=20 pattern="[0-9+() -]{8,20}" class="mt-1 w-full rounded-lg border px-3 py-2 text-sm" placeholder="+91 98765 43210" value="${escapeAdminText(r.industryRepPhone||'')}"></label><label class="text-xs font-semibold text-slate-700">Representative work email *<input id="repEmail-${r.id}" required type="email" maxlength=120 class="mt-1 w-full rounded-lg border px-3 py-2 text-sm" placeholder="employee@company.com" value="${escapeAdminText(r.industryRepEmail||'')}"></label><label class="text-xs font-semibold text-slate-700">Designation / department *<input id="repDesignation-${r.id}" required maxlength=100 class="mt-1 w-full rounded-lg border px-3 py-2 text-sm" placeholder="Facilities / Energy / Operations" value="${escapeAdminText(r.industryRepDesignation||'')}"></label></div></div><div class="flex gap-2 mt-3"><button type="button" onclick="decideIndustryBooking('${r.id}','accepted')" class="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-bold text-white">Save representative &amp; accept</button><button type="button" onclick="decideIndustryBooking('${r.id}','declined')" class="rounded-lg bg-rose-700 px-4 py-2 text-xs font-bold text-white">Decline</button></div>`:`<p class="text-sm text-slate-600 mt-2">Industry pickup representative: ${escapeAdminText(r.industryRepName||'Not nominated')} · ${escapeAdminText(r.industryRepDesignation||'')} · ${escapeAdminText(r.industryRepEmail||'')}</p>`}</article>`).join('');
+    }
+
+    function decideIndustryBooking(id, decision) {
+      const email=(localStorage.getItem('auvyra-industry-email')||INDUSTRY_EMAIL).toLowerCase();
+      let rows=[];try{rows=JSON.parse(localStorage.getItem('auvyraCollectionBookings')||'[]');}catch(e){}
+      const row=rows.find(r=>r.id===id && (r.buyerEmail||'').toLowerCase()===email);
+      if(!row || row.status!=='Awaiting industry decision'){showToast('This request is no longer awaiting a decision.',true);return;}
+      if(decision==='accepted'){
+        const get=id=>document.getElementById(id)?.value.trim()||'';
+        row.industryRepName=get('repName-'+id); row.industryRepPhone=get('repPhone-'+id); row.industryRepEmail=get('repEmail-'+id); row.industryRepDesignation=get('repDesignation-'+id);
+        if(!row.industryRepName||!row.industryRepPhone||!row.industryRepEmail||!row.industryRepDesignation){showToast('Enter all four authorised representative details before accepting.',true);return;}
+        if(!/^[0-9+() -]{8,20}$/.test(row.industryRepPhone)||!/^\S+@\S+\.\S+$/.test(row.industryRepEmail)){showToast('Enter a valid representative mobile number and work email.',true);return;}
+      }
+      row.status=decision==='accepted'?'Industry accepted — awaiting admin scheduling':'Industry declined'; row.industryDecision=decision; row.industryDecisionAt=new Date().toISOString();
+      localStorage.setItem('auvyraCollectionBookings',JSON.stringify(rows));
+      pushAdminAppMessage('INDUSTRY DECISION','Industry '+(decision==='accepted'?'accepted':'declined')+' appointment · '+row.reference,`${row.industry} ${row.status}. Seller: ${row.sellerEmail}. Requested slot: ${row.date} ${row.time}. Representative: ${row.industryRepName||'Not nominated'}; ${row.industryRepDesignation||''}; ${row.industryRepPhone||''}; ${row.industryRepEmail||''}.`,{name:row.industry,email:row.buyerEmail,reference:row.reference});
+      const notices=JSON.parse(localStorage.getItem('auvyraAdminBookingNotifications')||'[]'); notices.unshift({id:'notice-'+Date.now(),reference:row.reference,industry:row.industry,decision:row.status,sellerEmail:row.sellerEmail,buyerEmail:row.buyerEmail,submittedAt:row.industryDecisionAt,read:false});localStorage.setItem('auvyraAdminBookingNotifications',JSON.stringify(notices));
+      openAdminGmail('Industry '+(decision==='accepted'?'accepted':'declined')+' appointment — '+row.reference,`Industry decision received.\n\nDecision: ${row.status}\nIndustry: ${row.industry}\nTrade reference: ${row.reference}\nSeller: ${row.sellerEmail}\nIndustry email: ${row.buyerEmail}\nRequested slot: ${row.date} ${row.time}\nIndustry pickup representative: ${row.industryRepName||'Not nominated'}\nDesignation: ${row.industryRepDesignation||''}\nMobile: ${row.industryRepPhone||''}\nWork email: ${row.industryRepEmail||''}\n\nPlease review in the Admin Notifications / appointment review section.`);
+      renderIndustryPortalBookings(); renderDeliveryAdmin(); updateAdminNotificationBadge(); showToast('Decision saved. The admin has been notified by email draft.');
+    }
+    function submitDeliveryVerification(event) {
+      event.preventDefault();
+      const file=document.getElementById('deliveryProofFile').files[0];
+      if (!file) { showToast('Upload collection or delivery proof.',true); return; }
+      if (!['image/png','image/jpeg','image/webp','application/pdf'].includes(file.type)) { showToast('Upload PNG, JPG, WEBP or PDF proof.',true); return; }
+      if (file.size > 1*1024*1024) { showToast('Delivery proof must be 1 MB or smaller in this demo.',true); return; }
+      const kwh=Number(document.getElementById('deliveryKwh').value); if (!kwh || kwh<=0) { showToast('Enter valid delivered kWh.',true); return; }
+      const tradeRef=document.getElementById('deliveryTradeRef').value.trim(); let bookings=[];try{bookings=JSON.parse(localStorage.getItem('auvyraCollectionBookings')||'[]');}catch(e){} const booking=bookings.find(x=>x.reference===tradeRef && x.status==='Member assigned / appointment scheduled'); if(!booking){showToast('Admin must first schedule this collection and assign a member for this trade reference.',true);return;} const memberName=document.getElementById('deliveryMember').value.trim(); const industryRepName=document.getElementById('deliveryIndustryRepName').value.trim(); if((booking.industryRepName||'').toLowerCase()!==industryRepName.toLowerCase()){showToast('The battery must be received by the industry representative nominated in the appointment. Contact admin if the representative has changed.',true);return;} if(booking.assignedMember && booking.assignedMember.toLowerCase()!==memberName.toLowerCase()){showToast('Enter the collection member assigned by the administrator.',true);return;}
+      const reader=new FileReader(); reader.onload=()=>{
+        const row={id:'delivery-'+Date.now(),reference:tradeRef,member:memberName,batteryId:document.getElementById('deliveryBattery').value.trim(),energyKwh:kwh,sellerEmail:document.getElementById('deliverySellerEmail').value.trim(),buyerEmail:document.getElementById('deliveryBuyerEmail').value.trim(),industryRepName:industryRepName,fileName:file.name,fileType:file.type,fileData:reader.result,sellerConfirmed:document.getElementById('sellerHandoverConfirm').checked,buyerConfirmed:document.getElementById('buyerDeliveryConfirm').checked,submittedAt:new Date().toISOString(),status:'Awaiting admin review'};
+        if (!row.sellerConfirmed || !row.buyerConfirmed) { showToast('Both seller and buyer confirmations are required.',true); return; }
+        try { const rows=JSON.parse(localStorage.getItem('auvyraDeliveryVerifications')||'[]'); rows.unshift(row); localStorage.setItem('auvyraDeliveryVerifications',JSON.stringify(rows)); } catch(e) { showToast('Could not save delivery proof. Try a smaller file.',true); return; }
+        openAdminGmail('Delivery verification submitted — '+row.reference, `Battery handover proof submitted for review.\n\nTrade: ${row.reference}\nCollection member: ${row.member}\nBattery pack / seal: ${row.batteryId}\nEnergy delivered: ${row.energyKwh} kWh\nSeller: ${row.sellerEmail} (confirmed handover)\nBuyer: ${row.buyerEmail} (confirmed receipt)\nIndustry pickup representative: ${row.industryRepName}\nProof file: ${row.fileName}\n\nReview the proof in the same browser, contact both parties independently, and verify the battery / delivery record before authorizing settlement.`);
+        const fb=document.getElementById('deliveryFeedback'); fb.textContent='Both confirmations and delivery proof saved for admin review. Gmail is opening with a review notice.'; fb.classList.remove('hidden'); event.target.reset(); document.getElementById('deliveryProofPreview').classList.add('hidden'); renderDeliveryAdmin();
+      }; reader.onerror=()=>showToast('Could not read delivery proof.',true); reader.readAsDataURL(file);
+    }
+    function renderDeliveryAdmin() {
+      const box=document.getElementById('deliveryAdminList'); if(!box) return;
+      if(!isAdminSession()){box.innerHTML='<p class="text-sm text-slate-500">Sign in with the administrator account to review appointments and delivery proofs.</p>';return;}
+      let bookings=[], deliveries=[], decisions=[]; try{bookings=JSON.parse(localStorage.getItem('auvyraCollectionBookings')||'[]');deliveries=JSON.parse(localStorage.getItem('auvyraDeliveryVerifications')||'[]');decisions=JSON.parse(localStorage.getItem('auvyraAdminBookingNotifications')||'[]');}catch(e){}
+      const bhtml=bookings.map(b=>`<article class="rounded-xl border border-blue-200 bg-blue-50 p-4"><p class="font-bold text-slate-900">Appointment · ${escapeAdminText(b.reference)}</p><p class="text-xs text-slate-700 mt-1">${escapeAdminText(b.energyKwh)} kWh · ${escapeAdminText(b.date)} ${escapeAdminText(b.time)} · ${escapeAdminText(b.pickup)}</p><p class="text-xs text-slate-600 mt-1">Assigned member: ${escapeAdminText(b.assignedMember||'Not assigned')}</p><p class="text-xs text-slate-600 mt-1">Seller: ${escapeAdminText(b.sellerEmail)} · Buyer: ${escapeAdminText(b.buyerEmail)}</p><p class="text-xs text-slate-700 mt-1">Industry pickup representative: ${escapeAdminText(b.industryRepName||'Not nominated')} · ${escapeAdminText(b.industryRepDesignation||'')} · ${escapeAdminText(b.industryRepPhone||'')} · ${escapeAdminText(b.industryRepEmail||'')}</p><p class="text-xs font-bold text-blue-800 mt-2">${escapeAdminText(b.status)}</p><button type="button" onclick="markCollectionScheduled('${b.id}')" class="mt-2 rounded-lg bg-blue-700 text-white px-3 py-2 text-xs font-bold">Mark member assigned / scheduled</button></article>`).join('');
+      const dhtml=deliveries.map(d=>`<article class="rounded-xl border border-emerald-200 p-4"><p class="font-bold text-slate-900">Delivery · ${escapeAdminText(d.reference)} · ${escapeAdminText(d.energyKwh)} kWh</p><p class="text-xs text-slate-600 mt-1">Member: ${escapeAdminText(d.member)} · Battery: ${escapeAdminText(d.batteryId)}</p><p class="text-xs text-slate-600 mt-1">Industry pickup representative: ${escapeAdminText(d.industryRepName||'Not recorded')}</p><p class="text-xs text-slate-600 mt-1">Seller: ${escapeAdminText(d.sellerEmail)} ${d.sellerConfirmed?'✓':''} · Buyer: ${escapeAdminText(d.buyerEmail)} ${d.buyerConfirmed?'✓':''}</p><p class="text-xs text-slate-500 mt-1">${escapeAdminText(d.fileName)} · ${new Date(d.submittedAt).toLocaleString()}</p><p class="text-xs font-bold text-amber-800 mt-2">${escapeAdminText(d.status)}</p><div class="flex flex-wrap gap-2 mt-3"><button type="button" onclick="viewDeliveryProof('${d.id}')" class="rounded-lg border px-3 py-2 text-xs font-bold">View delivery proof</button>${d.status!=='Delivery verified' ? `<button type="button" onclick="approveDeliveryVerification('${d.id}')" class="rounded-lg bg-emerald-700 text-white px-3 py-2 text-xs font-bold">Verify delivery</button>` : '<span class="text-xs font-bold text-emerald-700 self-center">Delivery verified — payment proof may now be submitted</span>'}</div></article>`).join('');
+      const nhtml=decisions.map(n=>`<article class="rounded-xl border border-amber-200 bg-amber-50 p-4"><b>Industry decision · ${escapeAdminText(n.reference)}</b><p class="text-sm mt-1">${escapeAdminText(n.industry)} — ${escapeAdminText(n.decision)}</p><p class="text-xs text-slate-600">Seller: ${escapeAdminText(n.sellerEmail)} · Industry: ${escapeAdminText(n.buyerEmail)}</p><p class="text-xs text-slate-500">${new Date(n.submittedAt).toLocaleString()}</p></article>`).join(''); box.innerHTML=(nhtml||'')+(bhtml||'')+(dhtml||'')||'<p class="text-sm text-slate-500">No collection appointments or delivery proofs yet.</p>';
+    }
+    function markCollectionScheduled(id){if(!isAdminSession())return;const rows=JSON.parse(localStorage.getItem('auvyraCollectionBookings')||'[]');const r=rows.find(x=>x.id===id);if(!r)return;r.status='Member assigned / appointment scheduled';localStorage.setItem('auvyraCollectionBookings',JSON.stringify(rows));renderDeliveryAdmin();showToast('Appointment status updated. Contact both parties with the assigned member details.');}
+    function viewDeliveryProof(id){if(!isAdminSession())return;const rows=JSON.parse(localStorage.getItem('auvyraDeliveryVerifications')||'[]');const r=rows.find(x=>x.id===id);if(!r)return;const w=window.open('','_blank');if(!w){showToast('Allow pop-ups to view delivery proof.',true);return;}if(r.fileType==='application/pdf')w.location.href=r.fileData;else{w.document.write(`<title>Delivery proof</title><img alt="Battery handover proof" src="${r.fileData}" style="max-width:100%;height:auto">`);w.document.close();}}
+    function approveDeliveryVerification(id){if(!isAdminSession())return;const rows=JSON.parse(localStorage.getItem('auvyraDeliveryVerifications')||'[]');const r=rows.find(x=>x.id===id);if(!r)return;if(!r.sellerConfirmed||!r.buyerConfirmed){showToast('Both parties must confirm before approval.',true);return;}if(!confirm('Confirm you reviewed the proof, checked the collection record and independently contacted both parties. Mark this delivery verified?'))return;r.status='Delivery verified';r.verifiedAt=new Date().toISOString();localStorage.setItem('auvyraDeliveryVerifications',JSON.stringify(rows));openAdminGmail('Delivery verified — '+r.reference,`Auvyqra admin has verified delivery for ${r.reference}.\nEnergy: ${r.energyKwh} kWh\nSeller: ${r.sellerEmail}\nBuyer: ${r.buyerEmail}\n\nPayment may now proceed according to the agreed settlement terms.`);renderDeliveryAdmin();showToast('Delivery verified. Payment proof can now be submitted.');}
+
+    function syncPaymentTradeReference() {
+      const buyer = (document.getElementById('proofBuyerEmail')?.value || '').trim().toLowerCase();
+      const seller = (document.getElementById('proofSellerEmail')?.value || '').trim().toLowerCase();
+      const refInput = document.getElementById('proofTradeRef');
+      if (!refInput || !buyer || !seller) return;
+      let deliveries = [];
+      try { deliveries = JSON.parse(localStorage.getItem('auvyraDeliveryVerifications') || '[]'); } catch(e) {}
+      const match = deliveries.find(x => x.status === 'Delivery verified' &&
+        (x.buyerEmail || '').toLowerCase() === buyer &&
+        (x.sellerEmail || '').toLowerCase() === seller);
+      if (match) {
+        refInput.value = match.reference;
+        refInput.title = 'Automatically assigned trade reference from the verified delivery';
+      } else {
+        refInput.value = '';
+        refInput.title = 'A matching admin-verified delivery is required before payment';
+      }
+    }
+    document.getElementById('proofBuyerEmail')?.addEventListener('change', syncPaymentTradeReference);
+    document.getElementById('proofSellerEmail')?.addEventListener('change', syncPaymentTradeReference);
+    document.getElementById('proofBuyerEmail')?.addEventListener('blur', syncPaymentTradeReference);
+    document.getElementById('proofSellerEmail')?.addEventListener('blur', syncPaymentTradeReference);
+
+    function submitPaymentProof(event) {
+      event.preventDefault();
+      const file = document.getElementById('proofScreenshot').files[0];
+      if (!file) { showToast('Please select a payment screenshot or receipt.', true); return; }
+      const allowed = ['image/png','image/jpeg','image/webp','application/pdf'];
+      if (!allowed.includes(file.type)) { showToast('Upload a PNG, JPG, WEBP or PDF receipt.', true); return; }
+      if (file.size > 1.5 * 1024 * 1024) { showToast('File is too large. Maximum size is 1.5 MB.', true); return; }
+      const amount = Number(document.getElementById('proofAmount').value);
+      if (!Number.isFinite(amount) || amount <= 0) { showToast('Enter a valid payment amount.', true); return; }
+      const tradeRef = document.getElementById('proofTradeRef').value.trim();
+      let verifiedDeliveries=[]; try { verifiedDeliveries=JSON.parse(localStorage.getItem('auvyraDeliveryVerifications')||'[]'); } catch(e) {}
+      const delivery=verifiedDeliveries.find(x=>x.reference===tradeRef && x.status==='Delivery verified' && x.buyerEmail.toLowerCase()===document.getElementById('proofBuyerEmail').value.trim().toLowerCase() && x.sellerEmail.toLowerCase()===document.getElementById('proofSellerEmail').value.trim().toLowerCase());
+      if (!delivery) { showToast('Payment proof is enabled only after admin verifies delivery for this trade and both party emails match.', true); return; }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const row = { id: 'proof-' + Date.now(), reference: document.getElementById('proofTradeRef').value.trim(), amount, buyerEmail: document.getElementById('proofBuyerEmail').value.trim(), sellerEmail: document.getElementById('proofSellerEmail').value.trim(), fileName: file.name, fileType: file.type, fileData: reader.result, submittedAt: new Date().toISOString(), status: 'Pending verification', read: false };
+        try {
+          const rows = JSON.parse(localStorage.getItem('auvyraPaymentProofs') || '[]');
+          rows.unshift(row); localStorage.setItem('auvyraPaymentProofs', JSON.stringify(rows));
+        } catch (err) { showToast('Could not save this receipt. Try a smaller file.', true); return; }
+        const body = `Payment proof submitted for admin review\n\nTrade reference: ${row.reference}\nAmount: INR ${amount.toFixed(2)}\nBuyer: ${row.buyerEmail}\nSeller: ${row.sellerEmail}\nReceipt filename: ${row.fileName}\nStatus: Pending verification\n\nThe receipt is stored in the local browser demo. Please sign in to the same browser to review it. Verify the funds independently before approving.`;
+        openAdminGmail('Payment proof submitted — ' + row.reference, body);
+        const feedback = document.getElementById('proofFeedback'); feedback.textContent = 'Receipt saved in this browser and an admin email is opening. Attach the receipt to the email manually if you want to send it.'; feedback.classList.remove('hidden');
+        event.target.reset(); document.getElementById('proofPreview').classList.add('hidden'); renderPaymentProofAdmin();
+      };
+      reader.onerror = () => showToast('Could not read the selected receipt.', true);
+      reader.readAsDataURL(file);
+    }
+    function renderPaymentProofAdmin() {
+      const box = document.getElementById('paymentProofAdminList'); if (!box) return;
+      if (!isAdminSession()) { box.innerHTML = '<p class="text-sm text-slate-500">Sign in with the administrator account to review payment proofs.</p>'; return; }
+      let rows = []; try { rows = JSON.parse(localStorage.getItem('auvyraPaymentProofs') || '[]'); } catch (e) {}
+      box.innerHTML = rows.length ? rows.map(r => `<article class="rounded-xl border border-slate-200 p-4"><div class="flex flex-wrap justify-between gap-2"><div><p class="font-bold text-slate-900">${escapeAdminText(r.reference)} · ₹${Number(r.amount).toFixed(2)}</p><p class="text-xs text-slate-600 mt-1">Buyer: ${escapeAdminText(r.buyerEmail)} · Seller: ${escapeAdminText(r.sellerEmail)}</p><p class="text-xs text-slate-500 mt-1">${escapeAdminText(r.fileName)} · ${new Date(r.submittedAt).toLocaleString()}</p></div><span class="text-xs font-bold ${r.status === 'Payment completed' ? 'text-emerald-700' : 'text-amber-700'}">${escapeAdminText(r.status)}</span></div><div class="flex flex-wrap gap-2 mt-3"><button type="button" onclick="viewPaymentProof('${r.id}')" class="rounded-lg border px-3 py-2 text-xs font-bold">View receipt</button>${r.status !== 'Payment completed' ? `<button type="button" onclick="approvePaymentProof('${r.id}')" class="rounded-lg bg-emerald-700 text-white px-3 py-2 text-xs font-bold">Verify funds &amp; mark completed</button>` : '<span class="text-xs text-emerald-700 self-center">Confirmation email draft prepared</span>'}</div></article>`).join('') : '<p class="text-sm text-slate-500">No payment proofs submitted yet.</p>';
+    }
+    function viewPaymentProof(id) {
+      if (!isAdminSession()) { showToast('Administrator login is required.', true); return; }
+      const rows = JSON.parse(localStorage.getItem('auvyraPaymentProofs') || '[]'); const row = rows.find(x => x.id === id);
+      if (!row) return;
+      const win = window.open('', '_blank');
+      if (!win) { showToast('Allow pop-ups to view the receipt.', true); return; }
+      if (row.fileType === 'application/pdf') win.location.href = row.fileData;
+      else { win.document.write(`<title>Payment receipt</title><img alt="Uploaded payment receipt" src="${row.fileData}" style="max-width:100%;height:auto">`); win.document.close(); }
+    }
+    function approvePaymentProof(id) {
+      if (!isAdminSession()) { showToast('Administrator login is required.', true); return; }
+      const rows = JSON.parse(localStorage.getItem('auvyraPaymentProofs') || '[]'); const row = rows.find(x => x.id === id);
+      if (!row) return;
+      if (!confirm('Only approve after checking your bank or payment gateway and confirming funds have cleared. Mark this payment completed?')) return;
+      row.status = 'Payment completed'; row.verifiedAt = new Date().toISOString();
+      localStorage.setItem('auvyraPaymentProofs', JSON.stringify(rows));
+      const subject = 'Auvyqra Energy payment confirmed — ' + row.reference;
+      const body = `Hello,\n\nAuvyqra Energy has reviewed the submitted payment proof and marked the payment as completed.\n\nTrade reference: ${row.reference}\nAmount: INR ${Number(row.amount).toFixed(2)}\nBuyer: ${row.buyerEmail}\nSeller: ${row.sellerEmail}\nVerified at: ${new Date(row.verifiedAt).toLocaleString()}\n\nThank you,\nAuvyqra Energy`;
+      const url = 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(row.buyerEmail + ',' + row.sellerEmail) + '&su=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+      const win = window.open(url, '_blank'); if (!win) window.location.href = url;
+      showToast('Payment marked completed. Review and send the confirmation email to buyer and seller.');
+      renderPaymentProofAdmin();
+    }
+    document.addEventListener('DOMContentLoaded', () => {
+      const input = document.getElementById('proofScreenshot');
+      const deliveryInput=document.getElementById('deliveryProofFile');
+      if (deliveryInput) deliveryInput.addEventListener('change',()=>{const f=deliveryInput.files[0],p=document.getElementById('deliveryProofPreview');if(!f){p.classList.add('hidden');return;}p.textContent='Selected delivery proof: '+f.name;p.classList.remove('hidden');});
+      if (input) input.addEventListener('change', () => {
+        const file = input.files[0], preview = document.getElementById('proofPreview');
+        if (!file) { preview.classList.add('hidden'); return; }
+        preview.textContent = 'Selected receipt: ' + file.name; preview.classList.remove('hidden');
+      });
+    });
+
+    // ---------- AUVYQRA: SMART PICKUP PLANNER + LIVE ENERGY MARKET ----------
+    const SMART_PICKUPS_KEY = 'auvyqra-smart-pickup-plans-v1';
+    const LIVE_MARKET_KEY = 'auvyqra-live-market-listings-v1';
+    function readLocalRows(key){ try { const v=JSON.parse(localStorage.getItem(key)||'[]'); return Array.isArray(v)?v:[]; } catch(e){ return []; } }
+    function safeModuleText(v){ return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+    function createSmartPickup(event){
+      event.preventDefault(); const quantity=Number(document.getElementById('pickupQuantity').value), capacity=Number(document.getElementById('pickupCapacity').value);
+      if(!(quantity>0&&capacity>0)){showToast('Enter valid quantity and vehicle capacity.',true);return;}
+      const plans=readLocalRows(SMART_PICKUPS_KEY); plans.unshift({id:'PK-'+Date.now().toString(36).toUpperCase(),seller:document.getElementById('pickupSeller').value.trim(),location:document.getElementById('pickupLocation').value.trim(),quantity,capacity,date:document.getElementById('pickupDate').value,window:document.getElementById('pickupWindow').value,vehicle:document.getElementById('pickupVehicle').value.trim(),status:quantity>capacity?'Capacity exceeded':'Planned',createdAt:new Date().toISOString()});
+      localStorage.setItem(SMART_PICKUPS_KEY,JSON.stringify(plans)); document.getElementById('smartPickupForm').reset(); renderSmartPickupPlans(); showToast(quantity>capacity?'Plan saved with a capacity warning.':'Pickup plan saved.');
+    }
+    function updatePickupStatus(id,status){const rows=readLocalRows(SMART_PICKUPS_KEY);const row=rows.find(x=>x.id===id);if(!row)return;row.status=status;localStorage.setItem(SMART_PICKUPS_KEY,JSON.stringify(rows));renderSmartPickupPlans();}
+    function renderSmartPickupPlans(){const el=document.getElementById('smartPickupList');if(!el)return;const rows=readLocalRows(SMART_PICKUPS_KEY);document.getElementById('pickupPlanCount').textContent=rows.length+' plans';if(!rows.length){el.innerHTML='<p class="text-sm text-slate-500">No pickup plans yet. Create your first plan.</p>';return;}el.innerHTML=rows.map(p=>`<article class="rounded-xl border border-slate-200 p-4"><div class="flex flex-wrap items-start justify-between gap-2"><div><p class="font-bold text-slate-900">${safeModuleText(p.seller)} <span class="text-xs text-slate-500">· ${safeModuleText(p.id)}</span></p><p class="text-sm text-slate-600">📍 ${safeModuleText(p.location)} · ${safeModuleText(p.date)} · ${safeModuleText(p.window)}</p></div><span class="rounded-full px-3 py-1 text-xs font-bold ${p.status==='Capacity exceeded'?'bg-rose-100 text-rose-700':p.status==='Completed'?'bg-emerald-100 text-emerald-700':'bg-cyan-100 text-cyan-800'}">${safeModuleText(p.status)}</span></div><div class="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"><div class="bg-slate-50 rounded-lg p-2"><b>${Number(p.quantity).toLocaleString()} kWh</b><p class="text-slate-500">Pickup quantity</p></div><div class="bg-slate-50 rounded-lg p-2"><b>${Number(p.capacity).toLocaleString()} kWh</b><p class="text-slate-500">Vehicle capacity</p></div><div class="bg-slate-50 rounded-lg p-2"><b>${safeModuleText(p.vehicle||'Not assigned')}</b><p class="text-slate-500">Vehicle / driver</p></div><div class="bg-slate-50 rounded-lg p-2"><b>${p.capacity>=p.quantity?'Capacity OK':'Split load / larger vehicle'}</b><p class="text-slate-500">Capacity check</p></div></div><div class="mt-3 flex flex-wrap gap-2"><button onclick="updatePickupStatus('${p.id}','Confirmed')" class="rounded-lg bg-teal-700 px-3 py-2 text-xs font-bold text-white">Confirm</button><button onclick="updatePickupStatus('${p.id}','In transit')" class="rounded-lg bg-blue-700 px-3 py-2 text-xs font-bold text-white">Mark in transit</button><button onclick="updatePickupStatus('${p.id}','Completed')" class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white">Complete</button><button onclick="updatePickupStatus('${p.id}','Cancelled')" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-600">Cancel</button></div></article>`).join('');}
+    function createMarketListing(event){event.preventDefault();const rows=readLocalRows(LIVE_MARKET_KEY);const quantity=Number(document.getElementById('marketQuantity').value),price=Number(document.getElementById('marketPrice').value);if(!(quantity>0&&price>0)){showToast('Enter a valid quantity and asking price.',true);return;}rows.unshift({id:'EN-'+Date.now().toString(36).toUpperCase(),seller:document.getElementById('marketSeller').value.trim(),type:document.getElementById('marketType').value,quantity,price,location:document.getElementById('marketLocation').value.trim(),expiry:document.getElementById('marketExpiry').value,status:'Available',createdAt:new Date().toISOString()});localStorage.setItem(LIVE_MARKET_KEY,JSON.stringify(rows));document.getElementById('marketListingForm').reset();renderLiveMarket();showToast('Energy offer published to this browser market.');}
+    function setMarketStatus(id,status){const rows=readLocalRows(LIVE_MARKET_KEY);const row=rows.find(x=>x.id===id);if(!row)return;row.status=status;localStorage.setItem(LIVE_MARKET_KEY,JSON.stringify(rows));renderLiveMarket();}
+    function renderLiveMarket(){const rows=readLocalRows(LIVE_MARKET_KEY);const q=(document.getElementById('marketSearch')?.value||'').toLowerCase();const active=rows.filter(x=>x.status==='Available');document.getElementById('marketOfferCount').textContent=active.length;document.getElementById('marketEnergyTotal').textContent=active.reduce((n,x)=>n+Number(x.quantity||0),0).toLocaleString()+' kWh';document.getElementById('marketLowestPrice').textContent=active.length?'₹'+Math.min(...active.map(x=>Number(x.price))).toFixed(2)+'/kWh':'—';document.getElementById('marketRefreshTime').textContent=new Date().toLocaleTimeString();const el=document.getElementById('liveMarketListings');if(!el)return;const filtered=active.filter(x=>[x.seller,x.location,x.type,x.id].join(' ').toLowerCase().includes(q));if(!filtered.length){el.innerHTML='<p class="text-sm text-slate-500">No matching available offers. Publish an offer to populate the market.</p>';return;}el.innerHTML=filtered.map(x=>`<article class="rounded-xl border border-slate-200 p-4"><div class="flex flex-wrap justify-between gap-2"><div><p class="font-bold text-slate-900">${safeModuleText(x.seller)} <span class="text-xs font-semibold text-teal-700">${safeModuleText(x.type)}</span></p><p class="text-xs text-slate-500">${safeModuleText(x.location)} · Ref ${safeModuleText(x.id)}</p></div><span class="rounded-full bg-emerald-100 text-emerald-800 px-3 py-1 text-xs font-bold">Available</span></div><div class="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2"><div class="bg-slate-50 rounded-lg p-2"><b>${Number(x.quantity).toLocaleString()} kWh</b><p class="text-xs text-slate-500">Listed quantity</p></div><div class="bg-slate-50 rounded-lg p-2"><b>₹${Number(x.price).toFixed(2)}</b><p class="text-xs text-slate-500">Asking price / kWh</p></div><div class="bg-slate-50 rounded-lg p-2"><b>${x.expiry?safeModuleText(x.expiry):'Not specified'}</b><p class="text-xs text-slate-500">Available until</p></div><div class="bg-slate-50 rounded-lg p-2"><b>₹${(Number(x.quantity)*Number(x.price)).toLocaleString('en-IN',{maximumFractionDigits:2})}</b><p class="text-xs text-slate-500">Indicative total value</p></div></div><div class="mt-3 flex flex-wrap gap-2"><button onclick="setMarketStatus('${x.id}','Reserved')" class="rounded-lg bg-teal-700 px-3 py-2 text-xs font-bold text-white">Mark reserved</button><button onclick="setMarketStatus('${x.id}','Withdrawn')" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-600">Withdraw offer</button></div></article>`).join('');}
+
+
+    // ---------- AUVYQRA: NEGOTIATION, PICKUP TRACKING & GREEN CERTIFICATES ----------
+    const NEGOTIATIONS_KEY='auvyqra-negotiations-v1';
+    const TRACKING_KEY='auvyqra-pickup-tracking-v1';
+    const GREEN_CERTS_KEY='auvyqra-green-certificates-v1';
+    function createNegotiation(event){
+      event.preventDefault();
+      const row={id:'NG-'+Date.now().toString(36).toUpperCase(),tradeRef:document.getElementById('negTradeRef').value.trim(),party:document.getElementById('negParty').value.trim(),otherParty:document.getElementById('negOtherParty').value.trim(),quantity:Number(document.getElementById('negQuantity').value),price:Number(document.getElementById('negPrice').value),date:document.getElementById('negDate').value,message:document.getElementById('negMessage').value.trim(),status:'Awaiting response',createdAt:new Date().toISOString(),replies:[]};
+      if(!(row.quantity>0&&row.price>0)){showToast('Enter a valid quantity and price.',true);return;}
+      const rows=readLocalRows(NEGOTIATIONS_KEY);rows.unshift(row);localStorage.setItem(NEGOTIATIONS_KEY,JSON.stringify(rows));document.getElementById('negotiationForm').reset();renderNegotiations();showToast('Proposal saved in the negotiation room.');
+    }
+    function updateNegotiation(id,status){
+      const rows=readLocalRows(NEGOTIATIONS_KEY),r=rows.find(x=>x.id===id);if(!r)return;r.status=status;r.updatedAt=new Date().toISOString();localStorage.setItem(NEGOTIATIONS_KEY,JSON.stringify(rows));renderNegotiations();
+    }
+    function addNegotiationReply(id){
+      const field=document.getElementById('neg-reply-'+id);if(!field||!field.value.trim())return;
+      const rows=readLocalRows(NEGOTIATIONS_KEY),r=rows.find(x=>x.id===id);if(!r)return;
+      r.replies=r.replies||[];r.replies.push({message:field.value.trim(),at:new Date().toISOString()});localStorage.setItem(NEGOTIATIONS_KEY,JSON.stringify(rows));renderNegotiations();
+    }
+    function renderNegotiations(){
+      const el=document.getElementById('negotiationList');if(!el)return;const rows=readLocalRows(NEGOTIATIONS_KEY);document.getElementById('negotiationCount').textContent=rows.length+' proposals';
+      if(!rows.length){el.innerHTML='<p class="text-sm text-slate-500">No proposals yet. Create one to start a negotiation.</p>';return;}

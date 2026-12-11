@@ -1,0 +1,100 @@
+    message: 'Trade reference: ' + reference + '\\nPickup time: ' + document.getElementById('bookingTime').value + '\\nNotes: ' + document.getElementById('bookingNotes').value.trim(),
+        status: 'pending',
+        trade_reference: reference
+      };
+      const { data, error } = await aQSupabase.from('appointments').insert(payload).select().single();
+      if (error) { console.error(error); showToast('Appointment could not be saved: ' + error.message, true); return; }
+      let emailNotice = ' Appointment saved; admin email notification could not be sent yet.';
+      try {
+        const { error: mailError } = await aQSupabase.functions.invoke('send-appointment-email', { body: { appointment_id: data.id } });
+        if (mailError) { console.error('Appointment email notification:', mailError); }
+        else { emailNotice = ' Admin email notification requested.'; }
+      } catch (mailError) { console.error('Appointment email notification:', mailError); }
+      document.getElementById('bookingTradeRef').value = reference;
+      const fb = document.getElementById('bookingFeedback');
+      fb.textContent = 'Appointment ' + reference + ' was saved to the shared database. The selected industry can now review it after signing in.' + emailNotice;
+      fb.classList.remove('hidden');
+      event.target.reset();
+      showToast('Appointment saved to Supabase successfully.' + emailNotice);
+      renderDeliveryAdmin();
+    }
+
+    async function renderIndustryPortalBookings() {
+      renderIndustryVerifiedEnergy();
+      const box = document.getElementById('industryPortalBookings'); if (!box) return;
+      const { data: authData } = await aQSupabase.auth.getUser();
+      if (!authData?.user) { box.innerHTML = '<p class="text-sm text-rose-600">Sign in to view industry appointments.</p>'; return; }
+      const { data: profile } = await aQSupabase.from('profiles').select('id,role').eq('id', authData.user.id).single();
+      if (profile?.role !== 'industry') { box.innerHTML = '<p class="text-sm text-rose-600">Industry account access is required.</p>'; return; }
+      const { data: industry } = await aQSupabase.from('industry_accounts').select('name,email').eq('user_id', authData.user.id).single();
+      const title = document.getElementById('industryPortalTitle'); if (title) title.textContent = (industry?.name || 'Industry') + ' · Industry appointment desk';
+      const emailField = document.getElementById('industryPortalEmail'); if (emailField) emailField.value = authData.user.email || '';
+      const { data: rows, error } = await aQSupabase.from('appointments').select('*').eq('industry_user_id', authData.user.id).order('created_at', { ascending: false });
+      if (error) { box.innerHTML = '<p class="text-sm text-rose-600">Could not load requests: ' + escapeAdminText(error.message) + '</p>'; return; }
+      if (!rows?.length) { box.innerHTML = '<p class="text-sm text-slate-500">No appointment requests have been received yet.</p>'; return; }
+      box.innerHTML = rows.map(r => `<article class="rounded-xl border border-slate-200 p-4"><div class="flex flex-wrap justify-between gap-2"><b>${escapeAdminText(r.industry_name)} · ${escapeAdminText(r.trade_reference || r.id)}</b><span class="text-xs font-bold">${escapeAdminText(r.status)}</span></div><p class="text-sm text-slate-600 mt-2">Seller: ${escapeAdminText(r.seller_email)} · ${escapeAdminText(r.quantity)} kWh</p><p class="text-sm text-slate-600">Requested: ${escapeAdminText(r.delivery_date || 'Date not specified')} · Pickup: ${escapeAdminText(r.location || '')}</p>${r.status === 'pending' ? `<div class="mt-3 grid sm:grid-cols-2 gap-2"><input id="db-rep-name-${r.id}" class="rounded-lg border p-2 text-sm" placeholder="Authorised representative name"><input id="db-rep-phone-${r.id}" class="rounded-lg border p-2 text-sm" placeholder="Representative phone"><input id="db-rep-email-${r.id}" type="email" class="rounded-lg border p-2 text-sm" placeholder="Work email"><input id="db-rep-title-${r.id}" class="rounded-lg border p-2 text-sm" placeholder="Designation"></div><div class="flex gap-2 mt-3"><button onclick="decideIndustryBooking('${r.id}','accepted')" class="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-bold text-white">Accept</button><button onclick="decideIndustryBooking('${r.id}','declined')" class="rounded-lg bg-rose-700 px-4 py-2 text-xs font-bold text-white">Decline</button></div>` : ''}</article>`).join('');
+    }
+
+    async function decideIndustryBooking(id, decision) {
+      if (!['accepted','declined'].includes(decision)) return;
+      const { data: authData } = await aQSupabase.auth.getUser();
+      const user = authData?.user; if (!user) { showToast('Please sign in again.', true); return; }
+      const update = { status: decision };
+      if (decision === 'accepted') {
+        update.industry_rep_name = document.getElementById('db-rep-name-' + id)?.value.trim();
+        update.industry_rep_phone = document.getElementById('db-rep-phone-' + id)?.value.trim();
+        update.industry_rep_email = document.getElementById('db-rep-email-' + id)?.value.trim();
+        update.industry_rep_designation = document.getElementById('db-rep-title-' + id)?.value.trim();
+        if (!update.industry_rep_name || !update.industry_rep_phone || !update.industry_rep_email || !update.industry_rep_designation) { showToast('Complete all representative details before accepting.', true); return; }
+      }
+      const { data: updatedRows, error } = await aQSupabase.from('appointments').update(update).eq('id', id).eq('industry_user_id', user.id).eq('status', 'pending').select('id');
+      if (error) { showToast('Could not save industry decision: ' + error.message, true); return; }
+      if (!updatedRows?.length) { showToast('No pending appointment was updated. Refresh and try again.', true); return; }
+      let emailNotice = ' Email notification could not be sent yet.';
+      try {
+        const { error: mailError } = await aQSupabase.functions.invoke('send-appointment-email', { body: { appointment_id: id } });
+        if (mailError) { console.error('Industry decision email notification:', mailError); }
+        else { emailNotice = ' Admin email notification requested.'; }
+      } catch (mailError) { console.error('Industry decision email notification:', mailError); }
+      await renderIndustryPortalBookings();
+      showToast('Industry decision saved and synchronized across devices.' + emailNotice);
+    }
+
+    async function logoutDemo() {
+      await aQSupabase.auth.signOut();
+      aQCurrentProfile = null; activeUserEmail = ''; authRole = 'user';
+      document.getElementById('appShell').classList.add('hidden');
+      document.getElementById('loginScreen').classList.remove('hidden');
+    }
+
+    // ---------- 9. INITIALIZE ON PAGE LOAD ----------
+    window.onload = function () {
+      restoreLanguage();
+    // Supabase Auth session is the only valid login session.
+      loadDemoState();
+      loadCustomIndustries();
+    populateIndustrySelects();
+      populateConnectionIndustries();
+      renderPaymentRequests();
+      renderPaymentProofAdmin();
+      renderDeliveryAdmin();
+      const slider = document.getElementById('kwhAmountSlider');
+      slider.max = Math.max(10, producerSurplusKwh);
+      slider.value = Math.min(Number(slider.value), Math.max(10, producerSurplusKwh));
+      renderAll();
+      renderSmartPickupPlans();
+      renderLiveMarket();
+      updateAdminNotificationBadge();
+    };
+
+    // Keep demo state in sync after the recruitment stage is advanced.
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') closeApplyModal();
+    });
+    document.getElementById('applyModal').addEventListener('click', event => {
+      if (event.target.id === 'applyModal') closeApplyModal();
+    });
+  </script>
+  <div id="google_translate_element" aria-hidden="true"></div>
+</body>
+</html>

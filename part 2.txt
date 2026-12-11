@@ -1,0 +1,145 @@
+  el.innerHTML=rows.map(r=>`<article class="rounded-xl border border-slate-200 p-4"><div class="flex flex-wrap justify-between gap-2"><div><b>${safeModuleText(r.tradeRef)}</b><p class="text-xs text-slate-500">${safeModuleText(r.party)} → ${safeModuleText(r.otherParty)} · ${safeModuleText(r.id)}</p></div><span class="rounded-full bg-indigo-50 text-indigo-700 px-3 py-1 text-xs font-bold">${safeModuleText(r.status)}</span></div><div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3 text-sm"><div class="bg-slate-50 rounded-lg p-2"><b>${Number(r.quantity).toLocaleString()} kWh</b><p class="text-xs text-slate-500">Quantity</p></div><div class="bg-slate-50 rounded-lg p-2"><b>₹${Number(r.price).toFixed(2)}</b><p class="text-xs text-slate-500">Price / kWh</p></div><div class="bg-slate-50 rounded-lg p-2"><b>${safeModuleText(r.date)}</b><p class="text-xs text-slate-500">Delivery date</p></div><div class="bg-slate-50 rounded-lg p-2"><b>₹${(r.quantity*r.price).toLocaleString('en-IN',{maximumFractionDigits:2})}</b><p class="text-xs text-slate-500">Indicative value</p></div></div><p class="text-sm mt-3">${safeModuleText(r.message)}</p><div class="mt-3 space-y-1">${(r.replies||[]).map(x=>`<p class="text-xs bg-indigo-50 rounded-lg p-2">${safeModuleText(x.message)} <span class="text-slate-400">· ${new Date(x.at).toLocaleString()}</span></p>`).join('')}</div><div class="mt-3 flex flex-wrap gap-2"><input id="neg-reply-${r.id}" class="min-w-0 flex-1 rounded-lg border border-slate-300 p-2 text-sm" placeholder="Add a reply / counter-offer note"><button onclick="addNegotiationReply('${r.id}')" class="rounded-lg bg-indigo-700 text-white px-3 py-2 text-xs font-bold">Reply</button><button onclick="updateNegotiation('${r.id}','Accepted')" class="rounded-lg bg-emerald-700 text-white px-3 py-2 text-xs font-bold">Accept</button><button onclick="updateNegotiation('${r.id}','Declined')" class="rounded-lg border border-rose-300 text-rose-700 px-3 py-2 text-xs font-bold">Decline</button></div><p class="text-[10px] text-slate-400 mt-2">Acceptance here is a prototype status only. Obtain confirmation from both parties and complete formal trade documentation.</p></article>`).join('');
+    }
+    function createTracking(event){
+      event.preventDefault();const row={id:'TR-'+Date.now().toString(36).toUpperCase(),reference:document.getElementById('trackRef').value.trim(),vehicle:document.getElementById('trackVehicle').value.trim(),location:document.getElementById('trackLocation').value.trim(),eta:document.getElementById('trackEta').value,status:document.getElementById('trackStatus').value,updatedAt:new Date().toISOString(),history:[]};
+      const rows=readLocalRows(TRACKING_KEY);rows.unshift(row);localStorage.setItem(TRACKING_KEY,JSON.stringify(rows));document.getElementById('trackingForm').reset();renderTracking();showToast('Pickup tracking update saved.');
+    }
+    function updateTracking(id){
+      const rows=readLocalRows(TRACKING_KEY),r=rows.find(x=>x.id===id);if(!r)return;
+      const loc=document.getElementById('track-loc-'+id)?.value.trim();const eta=document.getElementById('track-eta-'+id)?.value;const status=document.getElementById('track-status-'+id)?.value;
+      if(!loc){showToast('Enter the latest location.',true);return;}
+      r.history=r.history||[];r.history.unshift({location:r.location,status:r.status,eta:r.eta,at:r.updatedAt});r.location=loc;r.eta=eta;r.status=status;r.updatedAt=new Date().toISOString();localStorage.setItem(TRACKING_KEY,JSON.stringify(rows));renderTracking();showToast('Tracking timeline updated.');
+    }
+    function renderTracking(){
+      const el=document.getElementById('trackingList');if(!el)return;const rows=readLocalRows(TRACKING_KEY);if(!rows.length){el.innerHTML='<p class="text-sm text-slate-500">No active pickup tracking records yet.</p>';return;}
+      el.innerHTML=rows.map(r=>`<article class="rounded-xl border border-slate-200 p-4"><div class="flex flex-wrap justify-between gap-2"><div><b>${safeModuleText(r.reference)}</b><p class="text-xs text-slate-500">${safeModuleText(r.vehicle)} · ${safeModuleText(r.id)}</p></div><span class="rounded-full bg-blue-50 text-blue-700 px-3 py-1 text-xs font-bold">${safeModuleText(r.status)}</span></div><p class="mt-3 text-sm">📍 ${safeModuleText(r.location)}</p><p class="text-xs text-slate-500">ETA: ${r.eta?safeModuleText(new Date(r.eta).toLocaleString()):'Not provided'} · Updated ${new Date(r.updatedAt).toLocaleString()}</p><div class="grid sm:grid-cols-3 gap-2 mt-3"><input id="track-loc-${r.id}" class="rounded-lg border border-slate-300 p-2 text-sm" value="${safeModuleText(r.location)}" aria-label="Latest location"><input id="track-eta-${r.id}" type="datetime-local" class="rounded-lg border border-slate-300 p-2 text-sm" value="${safeModuleText(r.eta||'')}" aria-label="Estimated arrival"><select id="track-status-${r.id}" class="rounded-lg border border-slate-300 p-2 text-sm">${['Pickup scheduled','Vehicle assigned','On the way','Arrived at pickup','Collection completed','Delayed'].map(x=>`<option ${x===r.status?'selected':''}>${x}</option>`).join('')}</select></div><button onclick="updateTracking('${r.id}')" class="mt-2 rounded-lg bg-blue-700 text-white px-3 py-2 text-xs font-bold">Save latest update</button></article>`).join('');
+    }
+    function createGreenCertificate(event){
+      event.preventDefault();const row={id:'AUV-GT-'+new Date().getFullYear()+'-'+Math.random().toString(36).slice(2,7).toUpperCase(),tradeRef:document.getElementById('certTradeRef').value.trim(),seller:document.getElementById('certSeller').value.trim(),buyer:document.getElementById('certBuyer').value.trim(),type:document.getElementById('certType').value.trim(),quantity:Number(document.getElementById('certQuantity').value),date:document.getElementById('certDate').value,evidence:document.getElementById('certEvidence').value.trim(),createdAt:new Date().toISOString()};
+      if(!(row.quantity>0)){showToast('Enter a valid verified quantity.',true);return;}const rows=readLocalRows(GREEN_CERTS_KEY);rows.unshift(row);localStorage.setItem(GREEN_CERTS_KEY,JSON.stringify(rows));document.getElementById('certificateForm').reset();renderGreenCertificates();showToast('Green trade record generated.');
+    }
+    function downloadGreenCertificate(id){
+      const r=readLocalRows(GREEN_CERTS_KEY).find(x=>x.id===id);if(!r)return;
+      const html=`<!doctype html><html><head><meta charset="utf-8"><title>${safeModuleText(r.id)}</title><style>body{font-family:Arial,sans-serif;background:#f0fdf4;padding:36px;color:#123}main{max-width:760px;margin:auto;background:white;border:8px double #0f766e;padding:42px;text-align:center}h1{color:#065f46;font-size:32px}table{width:100%;text-align:left;margin:28px 0;border-collapse:collapse}td{padding:12px;border-bottom:1px solid #ddd}.note{font-size:12px;color:#555;margin-top:28px}</style></head><body><main><p>AUVYQRA ENERGY</p><h1>Green Trade Record</h1><p>Record ID: <b>${safeModuleText(r.id)}</b></p><p>This document records the following completed trade details:</p><table>${[['Trade reference',r.tradeRef],['Seller',r.seller],['Buyer / industry',r.buyer],['Energy type',r.type],['Recorded quantity',Number(r.quantity).toLocaleString()+' kWh'],['Completion date',r.date],['Evidence reference',r.evidence||'Not provided']].map(x=>`<tr><td>${safeModuleText(x[0])}</td><td><b>${safeModuleText(x[1])}</b></td></tr>`).join('')}</table><p>Recorded on ${new Date(r.createdAt).toLocaleDateString()}</p><p class="note">This is a platform-generated trade record, not a government accreditation, renewable-energy certificate, meter certification or independently verified environmental-impact claim.</p><button onclick="window.print()">Print / Save as PDF</button></main></body></html>`;
+      const blob=new Blob([html],{type:'text/html'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=r.id+'.html';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+    }
+    function renderGreenCertificates(){
+      const el=document.getElementById('greenCertificateList');if(!el)return;const rows=readLocalRows(GREEN_CERTS_KEY);if(!rows.length){el.innerHTML='<p class="text-sm text-slate-500">No certificates generated yet.</p>';return;}
+      el.innerHTML=rows.map(r=>`<article class="rounded-xl border border-emerald-200 p-4"><div class="flex flex-wrap justify-between gap-2"><div><b>${safeModuleText(r.id)}</b><p class="text-xs text-slate-500">${safeModuleText(r.tradeRef)} · ${safeModuleText(r.seller)} → ${safeModuleText(r.buyer)}</p></div><span class="text-xs font-bold text-emerald-700">${Number(r.quantity).toLocaleString()} kWh recorded</span></div><button onclick="downloadGreenCertificate('${r.id}')" class="mt-3 rounded-lg bg-emerald-700 text-white px-3 py-2 text-xs font-bold">Download trade record</button></article>`).join('');
+    }
+
+
+    // ---------- AUVYQRA: PRICE ADVISOR, ESCROW TRACKER & CARBON CALCULATOR ----------
+    const ESCROW_KEY='auvyqra-escrow-milestones-v1';
+    function calculateSuggestedPrice(event){
+      event.preventDefault();
+      const type=document.getElementById('advisorType').value.trim(),floor=Number(document.getElementById('advisorCost').value),low=Number(document.getElementById('advisorLow').value),high=Number(document.getElementById('advisorHigh').value),quality=Number(document.getElementById('advisorQuality').value);
+      const result=document.getElementById('priceAdvisorResult');
+      if(!type||!(floor>=0)||!(low>=0)||!(high>=low)){result.textContent='Please enter a valid reference range and minimum acceptable price.';return;}
+      const midpoint=(low+high)/2,base=midpoint*quality,suggested=Math.max(floor,base),min=Math.max(floor,Math.min(suggested,base*0.97)),max=Math.max(suggested,base*1.03);
+      result.innerHTML=`<p class="text-xs font-bold uppercase tracking-wide text-indigo-700">Indicative price range · ${safeModuleText(type)}</p><div class="grid sm:grid-cols-3 gap-3 mt-3"><div class="rounded-xl bg-white border p-3"><p class="text-xs text-slate-500">Suggested low</p><p class="text-xl font-extrabold">₹${min.toFixed(2)}</p></div><div class="rounded-xl bg-indigo-50 border border-indigo-200 p-3"><p class="text-xs text-indigo-700">Suggested target</p><p class="text-2xl font-extrabold text-indigo-900">₹${suggested.toFixed(2)}</p></div><div class="rounded-xl bg-white border p-3"><p class="text-xs text-slate-500">Suggested high</p><p class="text-xl font-extrabold">₹${max.toFixed(2)}</p></div></div><p class="text-xs text-slate-500 mt-3">Reference range: ₹${low.toFixed(2)}–₹${high.toFixed(2)} · Minimum price: ₹${floor.toFixed(2)} · Quality adjustment: ${((quality-1)*100).toFixed(0)}%</p>`;
+    }
+    function createEscrowRecord(event){
+      event.preventDefault();const amount=Number(document.getElementById('escrowAmount').value);if(!(amount>0)){showToast('Enter a valid agreed amount.',true);return;}
+      const rows=readLocalRows(ESCROW_KEY);rows.unshift({id:'ESC-'+Date.now().toString(36).toUpperCase(),reference:document.getElementById('escrowRef').value.trim(),seller:document.getElementById('escrowSeller').value.trim(),buyer:document.getElementById('escrowBuyer').value.trim(),amount,status:document.getElementById('escrowStatus').value,proof:document.getElementById('escrowProof').value.trim(),updatedAt:new Date().toISOString(),history:[]});
+      localStorage.setItem(ESCROW_KEY,JSON.stringify(rows));document.getElementById('escrowForm').reset();renderEscrowRecords();showToast('Trade milestone saved. No funds were moved.');
+    }
+    function updateEscrowRecord(id){
+      const rows=readLocalRows(ESCROW_KEY),r=rows.find(x=>x.id===id);if(!r)return;
+      const status=document.getElementById('escrow-status-'+id).value,proof=document.getElementById('escrow-proof-'+id).value.trim();
+      r.history=r.history||[];r.history.unshift({status:r.status,proof:r.proof,at:r.updatedAt});r.status=status;r.proof=proof;r.updatedAt=new Date().toISOString();localStorage.setItem(ESCROW_KEY,JSON.stringify(rows));renderEscrowRecords();showToast('Trade milestone updated.');
+    }
+    function renderEscrowRecords(){
+      const el=document.getElementById('escrowList');if(!el)return;const rows=readLocalRows(ESCROW_KEY);
+      if(!rows.length){el.innerHTML='<p class="text-sm text-slate-500">No trade payment records yet.</p>';return;}
+      const statuses=['Agreement recorded','Payment initiated','Payment proof submitted','Payment verified externally','Delivery completed','Trade closed','Disputed / on hold'];
+      el.innerHTML=rows.map(r=>`<article class="rounded-xl border border-slate-200 p-4"><div class="flex flex-wrap justify-between gap-2"><div><b>${safeModuleText(r.reference)}</b><p class="text-xs text-slate-500">${safeModuleText(r.seller)} → ${safeModuleText(r.buyer)} · ${safeModuleText(r.id)}</p></div><b class="text-blue-800">₹${Number(r.amount).toLocaleString('en-IN',{maximumFractionDigits:2})}</b></div><p class="mt-2 text-sm font-semibold">${safeModuleText(r.status)}</p><p class="text-xs text-slate-500">Reference: ${safeModuleText(r.proof||'Not provided')} · Updated ${new Date(r.updatedAt).toLocaleString()}</p><div class="grid sm:grid-cols-2 gap-2 mt-3"><select id="escrow-status-${r.id}" class="rounded-lg border border-slate-300 p-2 text-sm">${statuses.map(x=>`<option ${x===r.status?'selected':''}>${x}</option>`).join('')}</select><input id="escrow-proof-${r.id}" class="rounded-lg border border-slate-300 p-2 text-sm" value="${safeModuleText(r.proof||'')}" placeholder="External verification reference"></div><button onclick="updateEscrowRecord('${r.id}')" class="mt-2 rounded-lg bg-blue-700 text-white px-3 py-2 text-xs font-bold">Update milestone</button></article>`).join('');
+    }
+    function calculateCarbonSavings(event){
+      event.preventDefault();const project=document.getElementById('carbonProject').value.trim(),energy=Number(document.getElementById('carbonEnergy').value),grid=Number(document.getElementById('carbonBaseline').value),life=Number(document.getElementById('carbonLifecycle').value),result=document.getElementById('carbonResult');
+      if(!project||!(energy>0)||grid<0||life<0||!Number.isFinite(grid-life)){result.textContent='Please enter valid energy and emission factors.';return;}
+      const delta=grid-life,kg=energy*delta,tonnes=kg/1000;
+      result.innerHTML=`<p class="text-xs font-bold uppercase tracking-wide text-emerald-700">${safeModuleText(project)}</p><p class="text-sm text-slate-500 mt-2">Estimated avoided emissions</p><p class="text-3xl sm:text-4xl font-extrabold ${kg>=0?'text-emerald-800':'text-amber-700'}">${kg.toLocaleString('en-IN',{maximumFractionDigits:2})} kg CO₂e</p><p class="text-lg font-bold mt-1">${tonnes.toLocaleString('en-IN',{maximumFractionDigits:4})} tonnes CO₂e</p><div class="grid sm:grid-cols-3 gap-2 mt-4 text-xs"><div class="bg-white border rounded-lg p-3">Energy<br><b>${energy.toLocaleString()} kWh</b></div><div class="bg-white border rounded-lg p-3">Grid baseline<br><b>${grid} kg CO₂e/kWh</b></div><div class="bg-white border rounded-lg p-3">Renewable lifecycle<br><b>${life} kg CO₂e/kWh</b></div></div><p class="text-xs text-slate-500 mt-3">${delta>=0?'Positive estimated avoided emissions using the factors supplied.':'The supplied lifecycle factor exceeds the baseline; this calculation does not show avoided emissions.'}</p>`;
+    }
+
+    // ---------- SUPABASE AUTHENTICATION + SHARED APPOINTMENTS ----------
+    let aQCurrentProfile = null;
+    async function handleAuthSubmit(event) {
+      event.preventDefault();
+      const email = document.getElementById('authEmail').value.trim().toLowerCase();
+      const password = document.getElementById('authPassword').value;
+      const fullName = document.getElementById('authFullName').value.trim();
+      const submitButton = document.getElementById('authSubmit');
+      if (!email || password.length < 6) return;
+      submitButton.disabled = true;
+      const oldText = submitButton.innerHTML;
+      submitButton.textContent = 'Connecting securely…';
+      try {
+        let result;
+        if (authRole === 'admin' || authRole === 'industry') {
+          result = await aQSupabase.auth.signInWithPassword({ email, password });
+        } else if (authMode === 'signup') {
+          result = await aQSupabase.auth.signUp({ email, password, options: { data: { full_name: fullName } } });
+          if (!result.error && !result.data.session) {
+            showToast('Account created. Check your email to confirm it, then sign in.', false);
+            return;
+          }
+        } else {
+          result = await aQSupabase.auth.signInWithPassword({ email, password });
+        }
+        if (result.error) throw result.error;
+        const user = result.data.user;
+        if (!user) throw new Error('Supabase did not return an authenticated user.');
+        const { data: profile, error: profileError } = await aQSupabase.from('profiles').select('id,full_name,role').eq('id', user.id).single();
+        if (profileError) throw new Error('Your account profile is not configured. Ask the administrator to complete account setup.');
+        if (authRole === 'admin' && profile.role !== 'admin') throw new Error('This account is not assigned the administrator role.');
+        if (authRole === 'industry' && profile.role !== 'industry') throw new Error('This account is not assigned an industry role.');
+        if (authRole === 'user' && profile.role !== 'user') throw new Error('Please use the matching account login option.');
+        aQCurrentProfile = profile;
+        activeUserEmail = user.email || email;
+        if (profile.role === 'industry') {
+          localStorage.setItem('auvyra-industry-email', activeUserEmail.toLowerCase());
+          const { data: industry } = await aQSupabase.from('industry_accounts').select('name,email').eq('user_id', user.id).maybeSingle();
+          if (industry) localStorage.setItem('auvyra-industry-name', industry.name);
+        }
+        document.getElementById('loginScreen').classList.add('hidden');
+        document.getElementById('appShell').classList.remove('hidden');
+        if (profile.role === 'admin') { authRole = 'admin'; switchView('admin'); }
+        else if (profile.role === 'industry') { authRole = 'industry'; switchView('industry-portal'); await renderIndustryPortalBookings(); }
+        else { authRole = 'user'; switchView('exchange'); }
+        showToast('Signed in securely. Shared appointment services are connected.');
+      } catch (error) {
+        console.error('AUVYQRA Supabase auth:', error);
+        showToast(error.message || 'Could not sign in. Please try again.', true);
+        await aQSupabase.auth.signOut();
+      } finally {
+        submitButton.disabled = false;
+        submitButton.innerHTML = oldText;
+      }
+    }
+
+    async function submitCollectionBooking(event) {
+      event.preventDefault();
+      const { data: authData } = await aQSupabase.auth.getUser();
+      const user = authData?.user;
+      if (!user) { showToast('Please sign in before booking an appointment.', true); return; }
+      if (!aQCurrentProfile || aQCurrentProfile.role !== 'user') { showToast('Only seller accounts can submit appointment requests.', true); return; }
+      const industryEmail = document.getElementById('bookingBuyerEmail').value.trim().toLowerCase();
+      const { data: industry, error: industryError } = await aQSupabase.from('industry_accounts').select('user_id,name,email').eq('email', industryEmail).single();
+      if (industryError || !industry) { showToast('This industry is not yet connected to an approved AUVYQRA industry account.', true); return; }
+      const reference = document.getElementById('bookingTradeRef').value.trim() || ('AUV-' + new Date().getFullYear() + '-' + Math.random().toString(36).slice(2,8).toUpperCase());
+      const quantity = Number(document.getElementById('bookingEnergy').value);
+      if (!(quantity > 0)) { showToast('Enter a valid energy quantity.', true); return; }
+      const payload = {
+        seller_user_id: user.id,
+        industry_user_id: industry.user_id,
+        seller_name: aQCurrentProfile.full_name || user.email,
+        seller_email: user.email,
+        industry_name: industry.name,
+        industry_email: industry.email,
+        location: document.getElementById('bookingPickup').value.trim(),
+        energy_type: 'Clean energy',
+        quantity,
+        proposed_price: null,
+        delivery_date: document.getElementById('bookingDate').value || null,
+        appointment_date: document.getElementById('bookingDate').value && document.getElementById('bookingTime').value ? new Date(document.getElementById('bookingDate').value + 'T' + document.getElementById('bookingTime').value).toISOString() : null,
