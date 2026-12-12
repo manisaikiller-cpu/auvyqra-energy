@@ -1987,6 +1987,7 @@
     }
 
     function switchView(viewName) {
+      document.body.classList.toggle('aq-user-mode', authRole === 'user');
       if ((viewName === 'admin' || viewName === 'command-centre') && !isAdminSession()) { showToast('Administrator login is required.', true); return; }
       if (viewName === 'industry-portal' && !isIndustrySession()) { showToast('Industry employee login is required.', true); return; }
       ['exchange', 'industry', 'connect', 'payments', 'jobs', 'tracker', 'help', 'admin', 'command-centre', 'industry-portal', 'smart-pickup', 'live-market', 'negotiation', 'pickup-tracking', 'certificates', 'price-advisor', 'escrow', 'carbon-calculator'].forEach(v => {
@@ -2769,7 +2770,76 @@
     }
     function downloadGreenCertificate(id){
       const r=readLocalRows(GREEN_CERTS_KEY).find(x=>x.id===id);if(!r)return;
-      const html=`<!doctype html><html><head><meta charset="utf-8"><title>${safeModuleText(r.id)}</title><style>body{font-family:Arial,sans-serif;background:#f0fdf4;padding:36px;color:#123}main{max-width:760px;margin:auto;background:white;border:8px double #0f766e;padding:42px;text-align:center}h1{color:#065f46;font-size:32px}table{width:100%;text-align:left;margin:28px 0;border-collapse:collapse}td{padding:12px;border-bottom:1px solid #ddd}.note{font-size:12px;color:#555;margin-top:28px}</style></head><body><main><p>AUVYQRA ENERGY</p><h1>Green Trade Record</h1><p>Record ID: <b>${safeModuleText(r.id)}</b></p><p>This document records the following completed trade details:</p><table>${[['Trade reference',r.tradeRef],['Seller',r.seller],['Buyer / industry',r.buyer],['Energy type',r.type],['Recorded quantity',Number(r.quantity).toLocaleString()+' kWh'],['Completion date',r.date],['Evidence reference',r.evidence||'Not provided']].map(x=>`<tr><td>${safeModuleText(x[0])}</td><td><b>${safeModuleText(x[1])}</b></td></tr>`).join('')}</table><p>Recorded on ${new Date(r.createdAt).toLocaleDateString()}</p><p class="note">This is a platform-generated trade record, not a government accreditation, renewable-energy certificate, meter certification or independently verified environmental-impact claim.</p><button onclick="window.print()">Print / Save as PDF</button></main></body></html>`;
+      const html=`<!doctype html><html><head><meta charset="utf-8"><title>${safeModuleText(r.id)}</title><style>body{font-family:Arial,sans-serif;background:#f0fdf4;padding:36px;color:#123}main{max-width:760px;margin:auto;background:white;border:8px double #0f766e;padding:42px;text-align:center}h1{color:#065f46;font-size:32px}table{width:100%;text-align:left;margin:28px 0;border-collapse:collapse}td{padding:12px;border-bottom:1px solid #ddd}.note{font-size:12px;color:#555;margin-top:28px}
+/* =========================================================
+   AUVYQRA USER EXPERIENCE — Midnight / Electric Cyan edition
+   Scoped to authenticated user sessions; Industry/Admin untouched.
+   ========================================================= */
+body.aq-user-mode { background:#050a12 !important; color:#e6f5ff; }
+body.aq-user-mode #appShell { background:#050a12; }
+body.aq-user-mode header { background:rgba(7,15,27,.94)!important; border-color:rgba(70,190,220,.18)!important; box-shadow:0 12px 40px rgba(0,0,0,.28)!important; backdrop-filter:blur(18px); }
+body.aq-user-mode header h1 { color:#f4fbff!important; letter-spacing:.08em; }
+body.aq-user-mode header p { color:#91a9bd!important; }
+body.aq-user-mode header span { border-color:rgba(34,211,238,.22)!important; background:rgba(34,211,238,.09)!important; color:#67e8f9!important; }
+body.aq-user-mode .auvy-top-services { background:linear-gradient(115deg,#081321,#0b1c2c 58%,#08242d)!important; border-bottom:1px solid rgba(34,211,238,.2); box-shadow:0 16px 42px rgba(0,0,0,.32)!important; }
+body.aq-user-mode .auvy-top-services h2 { color:#f0fbff; letter-spacing:-.03em; }
+body.aq-user-mode .auvy-top-services .auvy-top-nav { gap:9px; }
+body.aq-user-mode .auvy-top-services .nav-tab { background:rgba(13,31,48,.72)!important; border:1px solid rgba(100,190,220,.15)!important; color:#b7cede!important; border-radius:13px!important; transition:transform .2s ease,border-color .2s ease,background .2s ease; }
+body.aq-user-mode .auvy-top-services .nav-tab:hover { transform:translateY(-2px); border-color:rgba(34,211,238,.55)!important; background:rgba(15,53,69,.8)!important; }
+body.aq-user-mode .auvy-top-services .nav-tab.bg-teal-400\/15 { background:linear-gradient(135deg,rgba(6,182,212,.2),rgba(20,184,166,.12))!important; color:#8df2ff!important; border-color:rgba(34,211,238,.55)!important; box-shadow:0 0 22px rgba(6,182,212,.1); }
+body.aq-user-mode .auvy-top-services .text-slate-400 { color:#7896ab!important; }
+body.aq-user-mode .auvy-hero { margin:22px auto 0; width:calc(100% - 40px); max-width:1540px; min-height:350px; border:1px solid rgba(65,205,230,.23); border-radius:28px; overflow:hidden; background:radial-gradient(ellipse at 78% 18%,rgba(5,180,210,.22),transparent 34%),radial-gradient(ellipse at 18% 100%,rgba(13,148,136,.16),transparent 42%),linear-gradient(118deg,#0b1726 0%,#07111d 58%,#09212b 100%); box-shadow:0 28px 75px rgba(0,0,0,.35),inset 0 1px rgba(255,255,255,.05); }
+body.aq-user-mode .auvy-hero:after { content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(3,10,18,.12),transparent 65%),repeating-linear-gradient(0deg,transparent 0 47px,rgba(115,220,240,.035) 48px),repeating-linear-gradient(90deg,transparent 0 47px,rgba(115,220,240,.035) 48px);mask-image:linear-gradient(90deg,transparent,black); }
+body.aq-user-mode .auvy-hero-copy { position:relative;z-index:2;padding:54px 5.5% 34px;max-width:780px; }
+body.aq-user-mode .auvy-kicker { color:#6ee7f5;letter-spacing:.22em;font-size:10px;font-weight:800; }
+body.aq-user-mode .auvy-hero h2 { color:#f2fbff;font-size:clamp(42px,6vw,76px);line-height:.98;letter-spacing:-.065em;font-weight:900;text-shadow:0 8px 35px rgba(0,0,0,.3); }
+body.aq-user-mode .auvy-hero h2 span { color:#4de3e9;background:linear-gradient(90deg,#5eead4,#38bdf8);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent; }
+body.aq-user-mode .auvy-tagline { color:#c5eaf1;font-size:19px;font-weight:700;margin-top:13px; }
+body.aq-user-mode .auvy-intro { color:#8faabd;max-width:570px;line-height:1.75; }
+body.aq-user-mode .auvy-primary { background:linear-gradient(100deg,#22d3c5,#38bdf8)!important;color:#04121b!important;border-radius:13px!important;padding:13px 19px!important;font-weight:900;box-shadow:0 10px 30px rgba(34,211,238,.18); }
+body.aq-user-mode .auvy-secondary { border:1px solid rgba(112,220,235,.3)!important;background:rgba(8,28,42,.65)!important;color:#c5f7fb!important;border-radius:13px!important;padding:13px 19px!important; }
+body.aq-user-mode .auvy-hero-metrics { position:relative;z-index:2;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 4.5% 25px; }
+body.aq-user-mode .auvy-hero-metrics>div { background:rgba(8,25,39,.72);border:1px solid rgba(103,214,231,.18);border-radius:15px;padding:15px 17px;backdrop-filter:blur(12px); }
+body.aq-user-mode .auvy-hero-metrics small { color:#7fa8bb;letter-spacing:.12em;font-size:9px;font-weight:800; }
+body.aq-user-mode .auvy-hero-metrics strong { display:block;color:#e4fcff;font-size:clamp(17px,2vw,24px);margin-top:5px;font-weight:850; }
+body.aq-user-mode #userIntentCard>div { background:linear-gradient(120deg,#0b1b2a,#0d2630)!important;border:1px solid rgba(57,205,220,.2)!important;box-shadow:0 12px 35px rgba(0,0,0,.2)!important; }
+body.aq-user-mode #userIntentCard p:first-child { color:#e8fbff!important; }
+body.aq-user-mode #userIntentCard p,body.aq-user-mode #userIntentCard span { color:#8faebf!important; }
+body.aq-user-mode #dashboardUserIntent { background:#102d3a!important;color:#bffaff!important;border-color:rgba(45,212,191,.35)!important; }
+body.aq-user-mode .auvy-dashboard { padding-top:26px; }
+body.aq-user-mode .auvy-feature { background:linear-gradient(145deg,#0d1b2a,#0a1724)!important;border:1px solid rgba(85,183,207,.17)!important;border-radius:17px!important;color:#e7f8ff!important;box-shadow:0 12px 28px rgba(0,0,0,.2);transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease; }
+body.aq-user-mode .auvy-feature:hover { transform:translateY(-4px);border-color:rgba(45,212,191,.48)!important;box-shadow:0 18px 38px rgba(0,0,0,.28),0 0 25px rgba(34,211,238,.07); }
+body.aq-user-mode .auvy-feature b { color:#e9fbff!important; }
+body.aq-user-mode .auvy-feature small { color:#84a5b8!important; }
+body.aq-user-mode .auvy-info-card { background:linear-gradient(145deg,#0d1b29,#0a1723)!important;border:1px solid rgba(85,183,207,.16)!important;border-radius:20px!important;color:#bdd2df!important;box-shadow:0 16px 38px rgba(0,0,0,.2); }
+body.aq-user-mode .auvy-info-card h3,body.aq-user-mode .auvy-info-card h4 { color:#e3fbff!important; }
+body.aq-user-mode .auvy-info-card p { color:#9ab4c4!important; }
+body.aq-user-mode .auvy-info-card details { background:#0a1723!important;border-color:rgba(45,212,191,.2)!important; }
+body.aq-user-mode main { max-width:1600px; }
+body.aq-user-mode main section[id^="view-"] { color:#dceef7; }
+body.aq-user-mode main section[id^="view-"] .bg-white { background:#0d1b29!important;border-color:rgba(100,190,215,.18)!important;color:#dceef7!important; }
+body.aq-user-mode main section[id^="view-"] .bg-slate-50 { background:#102131!important;border-color:rgba(100,190,215,.15)!important; }
+body.aq-user-mode main section[id^="view-"] .text-slate-900,body.aq-user-mode main section[id^="view-"] .text-slate-800,body.aq-user-mode main section[id^="view-"] .text-slate-700 { color:#e1f3fa!important; }
+body.aq-user-mode main section[id^="view-"] .text-slate-600,body.aq-user-mode main section[id^="view-"] .text-slate-500 { color:#91aabc!important; }
+body.aq-user-mode main section[id^="view-"] input:not([type=range]):not([type=file]),body.aq-user-mode main section[id^="view-"] select,body.aq-user-mode main section[id^="view-"] textarea { background:#081522!important;border-color:rgba(105,185,208,.25)!important;color:#e4f7ff!important; }
+body.aq-user-mode main section[id^="view-"] input::placeholder,body.aq-user-mode main section[id^="view-"] textarea::placeholder { color:#668397!important; }
+body.aq-user-mode main section[id^="view-"] table { color:#d7eaf3; }
+body.aq-user-mode main section[id^="view-"] th { color:#8daabd!important; }
+body.aq-user-mode main section[id^="view-"] td { border-color:rgba(100,190,215,.13)!important; }
+body.aq-user-mode main section[id^="view-"] .border-slate-200,body.aq-user-mode main section[id^="view-"] .border-slate-100 { border-color:rgba(100,190,215,.17)!important; }
+body.aq-user-mode main section[id^="view-"] .bg-slate-900 { background:#06111c!important; }
+body.aq-user-mode footer { background:#06111c!important;border-color:rgba(80,180,205,.15)!important;color:#8ba7b8!important; }
+body.aq-user-mode footer a { color:#69dbe5!important; }
+body.aq-user-mode #toastBox { background:#0c1c2a!important;border-color:rgba(45,212,191,.35)!important; }
+@media(max-width:760px) {
+ body.aq-user-mode .auvy-hero { width:calc(100% - 22px);border-radius:20px;min-height:0; }
+ body.aq-user-mode .auvy-hero-copy { padding:38px 24px 24px; }
+ body.aq-user-mode .auvy-hero-metrics { grid-template-columns:repeat(2,minmax(0,1fr));margin:0 18px 18px; }
+ body.aq-user-mode .auvy-top-services .nav-tab { flex:1 1 calc(50% - 8px);min-width:140px; }
+}
+@media(prefers-reduced-motion:reduce) { body.aq-user-mode .auvy-feature,body.aq-user-mode .auvy-top-services .nav-tab { transition:none!important; } }
+
+</style></head><body><main><p>AUVYQRA ENERGY</p><h1>Green Trade Record</h1><p>Record ID: <b>${safeModuleText(r.id)}</b></p><p>This document records the following completed trade details:</p><table>${[['Trade reference',r.tradeRef],['Seller',r.seller],['Buyer / industry',r.buyer],['Energy type',r.type],['Recorded quantity',Number(r.quantity).toLocaleString()+' kWh'],['Completion date',r.date],['Evidence reference',r.evidence||'Not provided']].map(x=>`<tr><td>${safeModuleText(x[0])}</td><td><b>${safeModuleText(x[1])}</b></td></tr>`).join('')}</table><p>Recorded on ${new Date(r.createdAt).toLocaleDateString()}</p><p class="note">This is a platform-generated trade record, not a government accreditation, renewable-energy certificate, meter certification or independently verified environmental-impact claim.</p><button onclick="window.print()">Print / Save as PDF</button></main></body></html>`;
       const blob=new Blob([html],{type:'text/html'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=r.id+'.html';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
     }
     function renderGreenCertificates(){
@@ -2957,6 +3027,7 @@
     async function logoutDemo() {
       await aQSupabase.auth.signOut();
       aQCurrentProfile = null; activeUserEmail = ''; authRole = 'user';
+      document.body.classList.remove('aq-user-mode');
       document.getElementById('appShell').classList.add('hidden');
       document.getElementById('loginScreen').classList.remove('hidden');
     }
